@@ -1,9 +1,12 @@
 import { useEffect, useMemo, useRef, useState, type PointerEvent } from 'react'
+import { roadOf } from '../data/roads'
 import { previewPlayer } from '../lib/player'
 import { safeHttpsUrl } from '../lib/safeUrl'
 import { playTick, unlockAudio } from '../lib/sound'
 import { usePlayer } from '../lib/usePlayer'
+import { themePaper, themeWash } from '../lib/wash'
 import { useApp } from '../state/AppState'
+import { useTheme } from '../state/ThemeState'
 import type { CategoryId, Song } from '../types'
 
 const CATEGORIES: { id: CategoryId; label: string }[] = [
@@ -14,6 +17,7 @@ const CATEGORIES: { id: CategoryId; label: string }[] = [
 
 export function CollectionPage({ onSearch }: { onSearch: () => void }) {
   const { listOf, state, setSoundOn, deleteSong, showToast } = useApp()
+  const { theme } = useTheme()
   const [category, setCategory] = useState<CategoryId>('shared')
   const songs = listOf(category)
   const [active, setActive] = useState(0)
@@ -23,15 +27,19 @@ export function CollectionPage({ onSearch }: { onSearch: () => void }) {
   const rowRefs = useRef<(HTMLButtonElement | null)[]>([])
   const dragRef = useRef<{ dx: number; dy: number; x: number; y: number } | null>(null)
   const [coverPos, setCoverPos] = useState({ x: 0, y: 0 })
+  const [tilt, setTilt] = useState(0)
+  const [dragging, setDragging] = useState(false)
   const player = usePlayer()
   const skipTick = useRef(true)
   const current = songs[Math.min(active, Math.max(0, songs.length - 1))]
-  const bg = current?.bgColor ?? '#f3eadb'
+  const bg = current ? themeWash(current.bgColor, theme) : themePaper(theme)
   const artworkUrl = current ? safeHttpsUrl(current.artworkUrl) : null
+  const sharedRoad = current ? roadOf(state.shareRoads[current.id]) : null
 
   useEffect(() => {
     setActive(0)
     setCoverPos({ x: 0, y: 0 })
+    setTilt(0)
     scrollerRef.current?.scrollTo({ top: 0 })
   }, [category, songs.length])
 
@@ -109,20 +117,25 @@ export function CollectionPage({ onSearch }: { onSearch: () => void }) {
     event.preventDefault()
     event.currentTarget.setPointerCapture(event.pointerId)
     dragRef.current = { dx: event.clientX, dy: event.clientY, x: coverPos.x, y: coverPos.y }
+    setDragging(true)
   }
   const onCoverPointerMove = (event: PointerEvent<HTMLDivElement>) => {
     if (!dragRef.current) return
-    const nextX = dragRef.current.x + (event.clientX - dragRef.current.dx)
+    const deltaX = event.clientX - dragRef.current.dx
+    const nextX = dragRef.current.x + deltaX
     const nextY = dragRef.current.y + (event.clientY - dragRef.current.dy)
     setCoverPos(clampCover(nextX, nextY))
+    setTilt(Math.max(-9, Math.min(9, deltaX * 0.08)))
   }
   const onCoverPointerUp = () => {
     dragRef.current = null
+    setDragging(false)
+    setTilt(0)
   }
 
   return (
     <section className="collection" style={{ backgroundColor: bg }}>
-      <p className="collection-brand">Music Road</p>
+      <p className="collection-brand">MUSIC ROAD / ARCHIVE</p>
       <div className="category-row">
         {CATEGORIES.map((item) => (
           <button
@@ -131,7 +144,7 @@ export function CollectionPage({ onSearch }: { onSearch: () => void }) {
             onClick={() => setCategory(item.id)}
           >
             <span>{item.label}</span>
-            <strong>{counts[item.id]}</strong>
+            <strong>{String(counts[item.id]).padStart(2, '0')}</strong>
           </button>
         ))}
       </div>
@@ -164,6 +177,7 @@ export function CollectionPage({ onSearch }: { onSearch: () => void }) {
                 active={index === active}
                 rating={state.ratings[song.id]}
                 playing={player.songId === song.id && player.playing}
+                roadLabel={roadOf(state.shareRoads[song.id]) ? `${roadOf(state.shareRoads[song.id])?.city} · ${roadOf(state.shareRoads[song.id])?.street}` : null}
                 rowRef={(node) => {
                   rowRefs.current[index] = node
                 }}
@@ -182,8 +196,8 @@ export function CollectionPage({ onSearch }: { onSearch: () => void }) {
           {current ? (
             <div
               ref={coverRef}
-              className="preview-cover"
-              style={{ transform: `translate(${coverPos.x}px, ${coverPos.y}px)` }}
+              className={`preview-cover ${dragging ? 'dragging' : ''}`}
+              style={{ transform: `translate(${coverPos.x}px, ${coverPos.y}px) rotate(${tilt}deg)` }}
               onPointerDown={onCoverPointerDown}
               onPointerMove={onCoverPointerMove}
               onPointerUp={onCoverPointerUp}
@@ -192,6 +206,7 @@ export function CollectionPage({ onSearch }: { onSearch: () => void }) {
               {artworkUrl ? <img src={artworkUrl} alt={`${current.title} 封面`} draggable={false} /> : null}
             </div>
           ) : null}
+          {sharedRoad ? <p className="share-road-tag">{sharedRoad.city} · {sharedRoad.street}</p> : null}
         </div>
       )}
     </section>
@@ -203,6 +218,7 @@ function PlaylistRow({
   active,
   rating,
   playing,
+  roadLabel,
   rowRef,
   onFocus,
   onPlay,
@@ -213,6 +229,7 @@ function PlaylistRow({
   active: boolean
   rating?: 'hang' | 'la'
   playing: boolean
+  roadLabel: string | null
   rowRef: (node: HTMLButtonElement | null) => void
   onFocus: () => void
   onPlay: () => void
@@ -223,7 +240,7 @@ function PlaylistRow({
     <article className={`playlist-row ${active ? 'on' : ''}`}>
       <button className="playlist-main" ref={rowRef} onClick={onFocus}>
         <strong>{song.title}</strong>
-        <span>{song.artist}</span>
+        <span>{song.artist}{roadLabel ? ` · ${roadLabel}` : ''}</span>
       </button>
       <div className="playlist-actions">
         {rating ? (

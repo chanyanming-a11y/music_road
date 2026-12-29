@@ -453,126 +453,30 @@ export const SONGS: Song[] = [
 ]
 
 export const PASSERSBY: Passerby[] = [
-  {
-    "id": "p-alan",
-    "name": "阿岚",
-    "note": "夜路适合慢一点的鼓点。",
-    "greeting": "Hi! 这首你听过吗？",
-    "sprite": 1,
-    "songId": "t-1721843001",
-    "hang": 28,
-    "la": 4
-  },
-  {
-    "id": "p-xiaoman",
-    "name": "小满",
-    "note": "城市灯一亮，我就想放这首。",
-    "greeting": "嗨，要不要听一段城市夜色？",
-    "sprite": 16,
-    "songId": "t-1541673399",
-    "hang": 41,
-    "la": 6
-  },
-  {
-    "id": "p-beidao",
-    "name": "北岛",
-    "note": "有些歌要站在风里听。",
-    "greeting": "Hi! 这首你听过吗？",
-    "sprite": 22,
-    "songId": "t-1676736010",
-    "hang": 19,
-    "la": 7
-  },
-  {
-    "id": "p-mira",
-    "name": "Mira",
-    "note": "像从很远的房间飘过来。",
-    "greeting": "你好，这首很轻，要听吗？",
-    "sprite": 31,
-    "songId": "t-997914096",
-    "hang": 33,
-    "la": 3
-  },
-  {
-    "id": "p-laozhou",
-    "name": "老周",
-    "note": "唱片店打烊前常放这张。",
-    "greeting": "Hi! 这首你听过吗？",
-    "sprite": 8,
-    "songId": "t-1625058461",
-    "hang": 52,
-    "la": 5
-  },
-  {
-    "id": "p-nanfeng",
-    "name": "南风",
-    "note": "夏天傍晚，车窗摇下一半。",
-    "greeting": "嗨，这首有点甜，听听看？",
-    "sprite": 45,
-    "songId": "t-1753222327",
-    "hang": 24,
-    "la": 2
-  },
-  {
-    "id": "p-kenji",
-    "name": "Kenji",
-    "note": "耳机里的爵士，刚好够走路。",
-    "greeting": "Hi! 这首你听过吗？",
-    "sprite": 12,
-    "songId": "t-1078923526",
-    "hang": 37,
-    "la": 4
-  },
-  {
-    "id": "p-ahe",
-    "name": "阿禾",
-    "note": "旅行时循环过很多次。",
-    "greeting": "你好，这首陪我走过一段路。",
-    "sprite": 53,
-    "songId": "t-818133904",
-    "hang": 21,
-    "la": 3
-  },
-  {
-    "id": "p-lina",
-    "name": "Lina",
-    "note": "适合一个人坐在窗边。",
-    "greeting": "Hi! 这首你听过吗？",
-    "sprite": 60,
-    "songId": "t-1327772747",
-    "hang": 29,
-    "la": 5
-  },
-  {
-    "id": "p-chenchen",
-    "name": "陈陈",
-    "note": "写给一个不太会说话的人。",
-    "greeting": "嗨，这首你或许会懂。",
-    "sprite": 38,
-    "songId": "t-1579903651",
-    "hang": 46,
-    "la": 8
-  },
-  {
-    "id": "p-rio",
-    "name": "Rio",
-    "note": "贝斯一进来，脚步就慢了。",
-    "greeting": "Hi! 这首你听过吗？",
-    "sprite": 70,
-    "songId": "t-1299241645",
-    "hang": 18,
-    "la": 2
-  },
-  {
-    "id": "p-wanwan",
-    "name": "晚晚",
-    "note": "夜里两点，房间只剩这句。",
-    "greeting": "你好，这首有点晚，要听吗？",
-    "sprite": 84,
-    "songId": "t-1217977755",
-    "hang": 31,
-    "la": 6
-  }
+  { id: 'p-xiaoman', name: '小满', note: '城市灯一亮，我就想放这首。', greeting: '嗨，要不要听一段城市夜色？', sprite: 16, songId: 't-1541673399', hang: 41, la: 6, roadId: 'tokyo-shimokita' },
+  { id: 'p-nanfeng', name: '南风', note: '夏天傍晚，车窗摇下一半。', greeting: '嗨，这首有点甜，听听看？', sprite: 45, songId: 't-1753222327', hang: 24, la: 2, roadId: 'tokyo-shimokita' },
+  { id: 'p-aoi', name: 'Aoi', note: '下北泽的巷子适合把音量开小。', greeting: 'Hi! 这首你听过吗？', sprite: 27, songId: 't-1505498792', hang: 36, la: 4, roadId: 'tokyo-shimokita' },
+  { id: 'p-ren', name: 'Ren', note: '唱片行门口刚换了一张新的。', greeting: '你好，这首很轻，要听吗？', sprite: 51, songId: 't-1445055008', hang: 22, la: 3, roadId: 'tokyo-shimokita' },
+  { id: 'p-mira', name: 'Mira', note: '像从很远的房间飘过来。', greeting: '你好，这首很轻，要听吗？', sprite: 31, songId: 't-997914096', hang: 33, la: 3, roadId: 'berlin-kreuzberg' },
+  { id: 'p-rio', name: 'Rio', note: '贝斯一进来，脚步就慢了。', greeting: 'Hi! 这首你听过吗？', sprite: 70, songId: 't-1299241645', hang: 18, la: 2, roadId: 'berlin-kreuzberg' },
+  { id: 'p-wanwan', name: '晚晚', note: '夜里两点，房间只剩这句。', greeting: '你好，这首有点晚，要听吗？', sprite: 84, songId: 't-1217977755', hang: 31, la: 6, roadId: 'berlin-kreuzberg' },
+  { id: 'p-jonas', name: 'Jonas', note: 'Kreuzberg 的夜班电车刚好配这段。', greeting: 'Hi! 这首你听过吗？', sprite: 9, songId: 't-617154362', hang: 44, la: 5, roadId: 'berlin-kreuzberg' },
+  { id: 'p-beidao', name: '北岛', note: '有些歌要站在风里听。', greeting: 'Hi! 这首你听过吗？', sprite: 22, songId: 't-1676736010', hang: 19, la: 7, roadId: 'shanghai-julu' },
+  { id: 'p-chenchen', name: '陈陈', note: '写给一个不太会说话的人。', greeting: '嗨，这首你或许会懂。', sprite: 38, songId: 't-1579903651', hang: 46, la: 8, roadId: 'shanghai-julu' },
+  { id: 'p-lin', name: '林林', note: '巨鹿路的梧桐把鼓点滤慢了。', greeting: '你好，这首陪我走过一段路。', sprite: 63, songId: 't-1538548895', hang: 39, la: 4, roadId: 'shanghai-julu' },
+  { id: 'p-yu', name: '予安', note: '便利店灯还亮着，耳机没摘。', greeting: 'Hi! 这首你听过吗？', sprite: 77, songId: 't-1546062805', hang: 27, la: 3, roadId: 'shanghai-julu' },
+  { id: 'p-laozhou', name: '老周', note: '唱片店打烊前常放这张。', greeting: 'Hi! 这首你听过吗？', sprite: 8, songId: 't-1625058461', hang: 52, la: 5, roadId: 'london-soho' },
+  { id: 'p-mae', name: 'Mae', note: 'Soho 的雨把吉他洗得很干净。', greeting: '你好，这首很轻，要听吗？', sprite: 19, songId: 't-202272624', hang: 34, la: 4, roadId: 'london-soho' },
+  { id: 'p-owen', name: 'Owen', note: '从旧货唱片堆里翻出来的。', greeting: 'Hi! 这首你听过吗？', sprite: 42, songId: 't-391725492', hang: 29, la: 2, roadId: 'london-soho' },
+  { id: 'p-nia', name: 'Nia', note: '夜班巴士上循环这一首。', greeting: '嗨，要不要听一段城市夜色？', sprite: 58, songId: 't-604770244', hang: 41, la: 6, roadId: 'london-soho' },
+  { id: 'p-lina', name: 'Lina', note: '适合一个人坐在窗边。', greeting: 'Hi! 这首你听过吗？', sprite: 60, songId: 't-1327772747', hang: 29, la: 5, roadId: 'nyc-williamsburg' },
+  { id: 'p-jules', name: 'Jules', note: '阁楼窗开一条缝，刚好漏出这段。', greeting: '你好，这首有点晚，要听吗？', sprite: 14, songId: 't-1109715168', hang: 38, la: 5, roadId: 'nyc-williamsburg' },
+  { id: 'p-kai', name: 'Kai', note: '桥下风大，鼓点要更硬一点。', greeting: 'Hi! 这首你听过吗？', sprite: 33, songId: 't-1450778317', hang: 21, la: 3, roadId: 'nyc-williamsburg' },
+  { id: 'p-remy', name: 'Remy', note: '实验现场散场后还在哼。', greeting: '嗨，这首你或许会懂。', sprite: 81, songId: 't-6789834619', hang: 17, la: 2, roadId: 'nyc-williamsburg' },
+  { id: 'p-alan', name: '阿岚', note: '夜路适合慢一点的鼓点。', greeting: 'Hi! 这首你听过吗？', sprite: 1, songId: 't-1721843001', hang: 28, la: 4, roadId: 'kyoto-kiyamachi' },
+  { id: 'p-kenji', name: 'Kenji', note: '耳机里的爵士，刚好够走路。', greeting: 'Hi! 这首你听过吗？', sprite: 12, songId: 't-1078923526', hang: 37, la: 4, roadId: 'kyoto-kiyamachi' },
+  { id: 'p-ahe', name: '阿禾', note: '旅行时循环过很多次。', greeting: '你好，这首陪我走过一段路。', sprite: 53, songId: 't-818133904', hang: 21, la: 3, roadId: 'kyoto-kiyamachi' },
+  { id: 'p-sora', name: 'Sora', note: '木屋町的河风把钢琴吹远了。', greeting: '你好，这首很轻，要听吗？', sprite: 66, songId: 't-1486281115', hang: 25, la: 2, roadId: 'kyoto-kiyamachi' },
 ]
 
 export const SEED_SHARED_IDS = ["t-1461046348", "t-1808449224", "t-1078914488"]

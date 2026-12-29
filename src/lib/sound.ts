@@ -16,23 +16,36 @@ export async function unlockAudio() {
   }
 }
 
-export function playTick(enabled: boolean) {
+function blip(enabled: boolean, frequency: number, duration: number, gainValue: number, type: OscillatorType) {
   if (!enabled) return
   try {
     const context = audioContext()
     if (context.state !== 'running') return
     const osc = context.createOscillator()
     const gain = context.createGain()
-    osc.type = 'square'
-    osc.frequency.value = 1860
-    gain.gain.setValueAtTime(0.028, context.currentTime)
-    gain.gain.exponentialRampToValueAtTime(0.0001, context.currentTime + 0.03)
+    osc.type = type
+    osc.frequency.value = frequency
+    gain.gain.setValueAtTime(gainValue, context.currentTime)
+    gain.gain.exponentialRampToValueAtTime(0.0001, context.currentTime + duration)
     osc.connect(gain).connect(context.destination)
     osc.start()
-    osc.stop(context.currentTime + 0.035)
+    osc.stop(context.currentTime + duration + 0.01)
   } catch {
-    // Tick is decorative.
+    // Decorative audio should never crash the app.
   }
+}
+
+export function playTick(enabled: boolean) {
+  blip(enabled, 1860, 0.03, 0.028, 'square')
+}
+
+export function playPat(enabled: boolean) {
+  blip(enabled, 920, 0.05, 0.04, 'triangle')
+  window.setTimeout(() => blip(enabled, 1480, 0.04, 0.022, 'square'), 40)
+}
+
+export function playStamp(enabled: boolean) {
+  blip(enabled, 180, 0.08, 0.05, 'square')
 }
 
 export class FallbackBeat {

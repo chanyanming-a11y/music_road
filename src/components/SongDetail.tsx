@@ -1,6 +1,7 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { previewPlayer } from '../lib/player'
 import { safeHttpsUrl } from '../lib/safeUrl'
+import { playStamp, unlockAudio } from '../lib/sound'
 import { formatTime, usePlayer } from '../lib/usePlayer'
 import { useApp } from '../state/AppState'
 import type { Passerby } from '../types'
@@ -16,12 +17,19 @@ export function SongDetail({ person, onBack, onSearch }: SongDetailProps) {
   const song = songOf(person.songId)
   const player = usePlayer()
   const lastTitleTap = useRef(0)
+  const vinylSpinRef = useRef<HTMLDivElement>(null)
+  const angleRef = useRef(0)
+  const velRef = useRef(0)
+  const [shake, setShake] = useState(false)
   const rating = song ? state.ratings[song.id] : undefined
   const heardEnough = Boolean(song && player.songId === song.id && player.current >= 0.4)
   const listened = Boolean(state.pending?.listened || rating || heardEnough)
   const playing = Boolean(song && player.songId === song.id && player.playing)
+  const vinylOut = Boolean(song && player.songId === song.id && (player.playing || player.current > 0))
   const progress = player.duration > 0 ? Math.min(1, player.current / player.duration) : 0
   const artworkUrl = song ? safeHttpsUrl(song.artworkUrl) : null
+  const current = player.songId === song?.id ? player.current : 0
+  const duration = player.songId === song?.id ? player.duration : 30
 
   useEffect(() => {
     if (heardEnough) markListened()
@@ -30,6 +38,23 @@ export function SongDetail({ person, onBack, onSearch }: SongDetailProps) {
   useEffect(() => () => {
     previewPlayer.pause()
   }, [])
+
+  useEffect(() => {
+    let frame = 0
+    let last = performance.now()
+    const tick = (now: number) => {
+      const dt = Math.min(0.05, (now - last) / 1000)
+      last = now
+      const target = playing ? 100 : 0
+      if (playing) velRef.current += (target - velRef.current) * Math.min(1, dt * 3.4)
+      else velRef.current *= Math.pow(0.12, dt)
+      angleRef.current = (angleRef.current + velRef.current * dt) % 360
+      if (vinylSpinRef.current) vinylSpinRef.current.style.transform = `rotate(${angleRef.current}deg)`
+      frame = requestAnimationFrame(tick)
+    }
+    frame = requestAnimationFrame(tick)
+    return () => cancelAnimationFrame(frame)
+  }, [playing])
 
   if (!song) {
     return (
@@ -57,12 +82,15 @@ export function SongDetail({ person, onBack, onSearch }: SongDetailProps) {
   const rate = (next: 'hang' | 'la') => {
     if (rating) {
       tryRate(song.id, next, person.id)
+      setShake(true)
+      window.setTimeout(() => setShake(false), 360)
       return
     }
     if (!listened) {
       showToast('先听完这一小段，再点评。')
       return
     }
+    void unlockAudio().then(() => playStamp(state.soundOn))
     tryRate(song.id, next, person.id)
   }
 
@@ -85,9 +113,11 @@ export function SongDetail({ person, onBack, onSearch }: SongDetailProps) {
         </div>
       </div>
 
-      <div className={`vinyl-stage ${playing ? 'is-playing' : ''}`}>
+      <div className={`vinyl-stage ${playing ? 'is-playing' : ''} ${vinylOut ? 'is-out' : ''}`}>
         <div className="vinyl">
-          {artworkUrl ? <img src={artworkUrl} alt={`${song.title} 封面`} /> : null}
+          <div className="vinyl-spin" ref={vinylSpinRef}>
+            {artworkUrl ? <img src={artworkUrl} alt={`${song.title} 封面`} /> : null}
+          </div>
         </div>
         <div className="sleeve">
           {artworkUrl ? <img src={artworkUrl} alt="" /> : null}
@@ -101,23 +131,26 @@ export function SongDetail({ person, onBack, onSearch }: SongDetailProps) {
       <p className="hint">双击歌名，播放或暂停</p>
 
       <div className="player-panel">
+        <div className="play-status">
+          <i className={playing ? 'on' : ''} />
+          <span>{playing ? 'NOW PLAYING' : 'STANDBY'}</span>
+        </div>
         <div className={`wave ${playing ? 'on' : ''}`} aria-hidden="true">
-          {Array.from({ length: 18 }, (_, i) => (
-            <i key={i} style={{ animationDelay: `${i * 0.06}s` }} />
+          {Array.from({ length: 28 }, (_, i) => (
+            <i key={i} style={{ animationDelay: `${i * 0.045}s` }} />
           ))}
         </div>
         <div className="progress">
           <span style={{ width: `${progress * 100}%` }} />
         </div>
         <div className="time-row">
-          <span>{formatTime(player.songId === song.id ? player.current : 0)}</span>
+          <span>{formatTime(current)} / {formatTime(duration)}</span>
           <span>{playing ? '正在播放' : '未播放'}</span>
-          <span>{formatTime(player.songId === song.id ? player.duration : 30)}</span>
         </div>
         {player.usingFallback && player.songId === song.id ? <p className="hint">外链试听未就绪，已改用店内节拍。</p> : null}
       </div>
 
-      <div className="rate-row">
+      <div className={`rate-row ${shake ? 'shake' : ''}`}>
         <button className={`rate hang ${rating === 'hang' ? 'locked' : ''}`} onClick={() => rate('hang')}>
           夯
         </button>

@@ -110,7 +110,14 @@ export function SongSearch({ onClose }: SongSearchProps) {
           {listening ? '聆听中' : '语音'}
         </button>
       </div>
-      {listening ? <div className="recording"><i />正在听你说歌名</div> : null}
+      {listening ? (
+        <div className="recording">
+          <span className="listen-bars" aria-hidden="true">
+            {Array.from({ length: 9 }, (_, i) => <i key={i} style={{ animationDelay: `${i * 0.08}s` }} />)}
+          </span>
+          正在听你说歌名
+        </div>
+      ) : null}
       {voiceNote ? <p className="hint">{voiceNote}</p> : null}
       {loading ? <p className="hint">正在翻唱片目录…</p> : null}
       <ul className="search-results">

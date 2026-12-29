@@ -25,6 +25,7 @@ interface AppContextValue {
   shareSong: (song: Song) => void
   forwardSong: (song: Song) => void
   deleteSong: (category: CategoryId, songId: string) => void
+  setActiveRoad: (roadId: string | null) => void
 }
 
 const AppContext = createContext<AppContextValue | null>(null)
@@ -184,6 +185,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
         sharedIds: uniquePush(current.sharedIds, safeSong.id),
         earnedShareIds: uniquePush(current.earnedShareIds, safeSong.id),
         tickets: alreadyEarned ? current.tickets : current.tickets + 1,
+        shareRoads: current.activeRoadId
+          ? { ...current.shareRoads, [safeSong.id]: current.activeRoadId }
+          : current.shareRoads,
       }
       stateRef.current = next
       setState(next)
@@ -200,11 +204,15 @@ export function AppProvider({ children }: { children: ReactNode }) {
       const extraSongs = prev.extraSongs.some((item) => item.id === safeSong.id) || SONGS.some((item) => item.id === safeSong.id)
         ? prev.extraSongs
         : [...prev.extraSongs, safeSong]
+      const personRoad = PASSERSBY.find((person) => person.songId === safeSong.id)?.roadId
       const next = {
         ...prev,
         extraSongs,
         deletedShared: prev.deletedShared.filter((id) => id !== safeSong.id),
         sharedIds: uniquePush(prev.sharedIds, safeSong.id),
+        shareRoads: personRoad || prev.activeRoadId
+          ? { ...prev.shareRoads, [safeSong.id]: personRoad ?? prev.activeRoadId! }
+          : prev.shareRoads,
       }
       stateRef.current = next
       setState(next)
@@ -232,6 +240,11 @@ export function AppProvider({ children }: { children: ReactNode }) {
       stateRef.current = next
       setState(next)
       showToast('已从这一格拿下')
+    },
+    setActiveRoad: (roadId) => {
+      const next = { ...stateRef.current, activeRoadId: roadId }
+      stateRef.current = next
+      setState(next)
     },
   }
 

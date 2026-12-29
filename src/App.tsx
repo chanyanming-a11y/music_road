@@ -1,30 +1,61 @@
 import { useMemo, useState } from 'react'
 import { CollectionPage } from './components/CollectionPage'
+import { GlobeView } from './components/GlobeView'
 import { SongDetail } from './components/SongDetail'
 import { SongSearch } from './components/SongSearch'
 import { StreetScene } from './components/StreetScene'
+import { ThemeSwitcher } from './components/ThemeSwitcher'
+import { formatCoord, roadOf, type Road } from './data/roads'
 import { previewPlayer } from './lib/player'
 import { AppProvider, useApp } from './state/AppState'
+import { ThemeProvider } from './state/ThemeState'
 import type { Passerby, TabId } from './types'
 
 function Shell() {
-  const { state, passersby, songOf, toast, dismissOnboarding, unlockPasserby } = useApp()
+  const { state, passersby, songOf, toast, dismissOnboarding, unlockPasserby, setActiveRoad } = useApp()
   const [tab, setTab] = useState<TabId>('street')
   const [stopped, setStopped] = useState<Passerby | null>(null)
   const [detailId, setDetailId] = useState<string | null>(null)
   const [searchOpen, setSearchOpen] = useState(false)
   const [gate, setGate] = useState<'pending' | 'no-ticket' | null>(null)
+  const [focusedRoadId, setFocusedRoadId] = useState<string | null>(state.activeRoadId)
 
+  const activeRoad = roadOf(state.activeRoadId)
+  const streetPeople = useMemo(
+    () => passersby.filter((person) => person.roadId === state.activeRoadId),
+    [passersby, state.activeRoadId],
+  )
   const liveStopped = useMemo(
-    () => (stopped ? passersby.find((person) => person.id === stopped.id) ?? stopped : null),
-    [passersby, stopped],
+    () => (stopped ? streetPeople.find((person) => person.id === stopped.id) ?? stopped : null),
+    [streetPeople, stopped],
   )
   const detailPerson = detailId ? passersby.find((person) => person.id === detailId) ?? null : null
   const pendingSong = state.pending ? songOf(state.pending.songId) : undefined
+  const pendingPerson = state.pending ? passersby.find((person) => person.id === state.pending?.passerbyId) ?? null : null
 
   const pat = (person: Passerby) => {
     dismissOnboarding()
     setStopped(person)
+  }
+
+  const enterRoad = (road: Road) => {
+    previewPlayer.pause()
+    setActiveRoad(road.id)
+    setFocusedRoadId(road.id)
+    setStopped(null)
+    setDetailId(null)
+    setGate(null)
+    setTab('street')
+    setSearchOpen(false)
+  }
+
+  const leaveRoad = () => {
+    previewPlayer.pause()
+    setActiveRoad(null)
+    setStopped(null)
+    setDetailId(null)
+    setGate(null)
+    setSearchOpen(false)
   }
 
   const openListen = () => {
@@ -51,6 +82,15 @@ function Shell() {
     setSearchOpen(false)
   }
 
+  const openPending = () => {
+    if (!pendingPerson) return
+    setActiveRoad(pendingPerson.roadId)
+    setFocusedRoadId(pendingPerson.roadId)
+    setDetailId(pendingPerson.id)
+    setStopped(null)
+    setTab('street')
+  }
+
   return (
     <div className="device-stage">
       <div className="device-bezel">
@@ -69,13 +109,16 @@ function Shell() {
             <div className="brand">
               <span className="brand-mark" aria-hidden="true" />
               <div>
-                <strong>Music Road</strong>
-                <em>街区唱片</em>
+                <strong>MUSIC ROAD</strong>
+                <em>{activeRoad ? `${activeRoad.city} · ${activeRoad.street}` : 'GLOBAL ATLAS'}</em>
               </div>
             </div>
-            <div className="ticket" title="点评券">
-              <span>点评券</span>
-              <strong>{state.tickets}</strong>
+            <div className="topbar-tools">
+              <ThemeSwitcher />
+              <div className="ticket" title="点评券">
+                <span>券</span>
+                <strong>{String(state.tickets).padStart(2, '0')}</strong>
+              </div>
             </div>
           </header>
 
@@ -104,24 +147,36 @@ function Shell() {
           </nav>
 
           <main className="stage">
-            {tab === 'street' && !detailPerson && !searchOpen ? (
-              <section className="street">
-                <div className="street-copy">
-                  <p className="eyebrow">今晚路过的人</p>
-                  <h1>每个人都带着一首还没拆的歌。</h1>
-                </div>
+            {tab === 'street' && !detailPerson && !searchOpen && !activeRoad ? (
+              <>
                 {state.pending ? (
-                  <button
-                    className="pending-banner"
-                    onClick={() => {
-                      setDetailId(state.pending?.passerbyId ?? null)
-                      setStopped(passersby.find((person) => person.id === state.pending?.passerbyId) ?? null)
-                    }}
-                  >
+                  <button className="pending-banner globe-pending" onClick={openPending}>
                     还有一首没点评{pendingSong ? `：${pendingSong.title}` : ''}，先选夯或拉。
                   </button>
                 ) : null}
-                <StreetScene stoppedId={liveStopped?.id ?? null} onPat={pat} />
+                <GlobeView
+                  focusedId={focusedRoadId}
+                  onFocus={(road) => setFocusedRoadId(road.id)}
+                  onEnter={enterRoad}
+                />
+              </>
+            ) : null}
+
+            {tab === 'street' && !detailPerson && !searchOpen && activeRoad ? (
+              <section className="street">
+                <div className="street-copy">
+                  <div className="street-meta">
+                    <p className="eyebrow">{activeRoad.city} · {activeRoad.street} {formatCoord(activeRoad)}</p>
+                    <button className="globe-btn" onClick={leaveRoad}>切换地球 / GLOBE</button>
+                  </div>
+                  <h1>每个人都带着一首还没拆的歌。</h1>
+                </div>
+                {state.pending ? (
+                  <button className="pending-banner" onClick={openPending}>
+                    还有一首没点评{pendingSong ? `：${pendingSong.title}` : ''}，先选夯或拉。
+                  </button>
+                ) : null}
+                <StreetScene people={streetPeople} stoppedId={liveStopped?.id ?? null} onPat={pat} />
                 {!state.onboardingSeen ? (
                   <div className="onboard">双击路过的人，拍一拍，打个招呼。</div>
                 ) : null}
@@ -147,10 +202,7 @@ function Shell() {
                         <button className="ghost-btn" onClick={openSearch}>去搜歌分享</button>
                       ) : null}
                       {gate === 'pending' ? (
-                        <button
-                          className="ghost-btn"
-                          onClick={() => setDetailId(state.pending?.passerbyId ?? null)}
-                        >
+                        <button className="ghost-btn" onClick={openPending}>
                           去完成点评
                         </button>
                       ) : null}
@@ -167,6 +219,7 @@ function Shell() {
                 onBack={() => {
                   previewPlayer.pause()
                   setDetailId(null)
+                  if (detailPerson.roadId) setActiveRoad(detailPerson.roadId)
                 }}
                 onSearch={openSearch}
               />
@@ -185,8 +238,10 @@ function Shell() {
 
 export default function App() {
   return (
-    <AppProvider>
-      <Shell />
-    </AppProvider>
+    <ThemeProvider>
+      <AppProvider>
+        <Shell />
+      </AppProvider>
+    </ThemeProvider>
   )
 }
