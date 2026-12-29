@@ -1,0 +1,90 @@
+let ctx: AudioContext | null = null
+
+function audioContext() {
+  if (!ctx) ctx = new AudioContext()
+  return ctx
+}
+
+export async function unlockAudio() {
+  const context = audioContext()
+  if (context.state !== 'running') {
+    try {
+      await context.resume()
+    } catch {
+      // Gesture may still be required; callers handle playback separately.
+    }
+  }
+}
+
+export function playTick(enabled: boolean) {
+  if (!enabled) return
+  try {
+    const context = audioContext()
+    if (context.state !== 'running') return
+    const osc = context.createOscillator()
+    const gain = context.createGain()
+    osc.type = 'square'
+    osc.frequency.value = 1860
+    gain.gain.setValueAtTime(0.028, context.currentTime)
+    gain.gain.exponentialRampToValueAtTime(0.0001, context.currentTime + 0.03)
+    osc.connect(gain).connect(context.destination)
+    osc.start()
+    osc.stop(context.currentTime + 0.035)
+  } catch {
+    // Tick is decorative.
+  }
+}
+
+export class FallbackBeat {
+  private nodes: AudioNode[] = []
+  private timer: number | null = null
+  private startedAt = 0
+  playing = false
+
+  start() {
+    this.stop()
+    const context = audioContext()
+    const master = context.createGain()
+    master.gain.value = 0.05
+    master.connect(context.destination)
+    this.nodes.push(master)
+    this.startedAt = context.currentTime
+    this.playing = true
+
+    const pulse = () => {
+      if (!this.playing) return
+      const now = context.currentTime
+      const osc = context.createOscillator()
+      const gain = context.createGain()
+      osc.type = 'triangle'
+      osc.frequency.value = 196
+      gain.gain.setValueAtTime(0.0001, now)
+      gain.gain.exponentialRampToValueAtTime(0.18, now + 0.02)
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.28)
+      osc.connect(gain).connect(master)
+      osc.start(now)
+      osc.stop(now + 0.3)
+      this.timer = window.setTimeout(pulse, 420)
+    }
+    pulse()
+  }
+
+  elapsed() {
+    if (!this.playing || !ctx) return 0
+    return Math.min(30, ctx.currentTime - this.startedAt)
+  }
+
+  stop() {
+    this.playing = false
+    if (this.timer != null) window.clearTimeout(this.timer)
+    this.timer = null
+    for (const node of this.nodes) {
+      try {
+        node.disconnect()
+      } catch {
+        // already disconnected
+      }
+    }
+    this.nodes = []
+  }
+}

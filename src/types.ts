@@ -1,0 +1,48 @@
+export type Rating = 'hang' | 'la'
+export type TabId = 'street' | 'me'
+export type CategoryId = 'shared' | 'hang' | 'la'
+
+export interface Song {
+  id: string
+  trackId: number
+  title: string
+  artist: string
+  album: string
+  previewUrl: string
+  artworkUrl: string
+  bgColor: string
+}
+
+export interface Passerby {
+  id: string
+  name: string
+  note: string
+  greeting: string
+  sprite: number
+  songId: string
+  hang: number
+  la: number
+}
+
+export interface PendingListen {
+  passerbyId: string
+  songId: string
+  listened: boolean
+}
+
+export interface AppPersist {
+  tickets: number
+  pending: PendingListen | null
+  ratings: Record<string, Rating>
+  deletedShared: string[]
+  deletedHang: string[]
+  deletedLa: string[]
+  sharedIds: string[]
+  hangIds: string[]
+  laIds: string[]
+  counts: Record<string, { hang: number; la: number }>
+  extraSongs: Song[]
+  earnedShareIds: string[]
+  onboardingSeen: boolean
+  soundOn: boolean
+}

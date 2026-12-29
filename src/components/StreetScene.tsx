@@ -1,0 +1,237 @@
+import { useEffect, useRef, useState } from 'react'
+import { useApp } from '../state/AppState'
+import type { Passerby } from '../types'
+
+interface Walker {
+  person: Passerby
+  x: number
+  y: number
+  dir: 1 | -1
+  speed: number
+  scale: number
+  phase: number
+  lane: number
+  stopped: boolean
+}
+
+interface StreetSceneProps {
+  stoppedId: string | null
+  onPat: (person: Passerby, anchor: { x: number; y: number }) => void
+}
+
+const COLS = 15
+const ROWS = 7
+const CELL_W = 240
+const CELL_H = 324
+
+function spriteRect(index: number) {
+  const i = ((index % (COLS * ROWS)) + COLS * ROWS) % (COLS * ROWS)
+  return {
+    sx: (i % COLS) * CELL_W,
+    sy: Math.floor(i / COLS) * CELL_H,
+  }
+}
+
+export function StreetScene({ stoppedId, onPat }: StreetSceneProps) {
+  const { passersby } = useApp()
+  const canvasRef = useRef<HTMLCanvasElement>(null)
+  const wrapRef = useRef<HTMLDivElement>(null)
+  const walkersRef = useRef<Walker[]>([])
+  const imageRef = useRef<HTMLCanvasElement | null>(null)
+  const lastTapRef = useRef<{ id: string; time: number } | null>(null)
+  const stoppedRef = useRef(stoppedId)
+  const [ready, setReady] = useState(false)
+  stoppedRef.current = stoppedId
+
+  useEffect(() => {
+    const img = new Image()
+    img.src = '/peeps/all-peeps.png'
+    img.onload = () => {
+      const sheet = document.createElement('canvas')
+      sheet.width = img.naturalWidth
+      sheet.height = img.naturalHeight
+      const ctx = sheet.getContext('2d')
+      if (!ctx) return
+      ctx.drawImage(img, 0, 0)
+      const pixels = ctx.getImageData(0, 0, sheet.width, sheet.height)
+      const data = pixels.data
+      for (let i = 0; i < data.length; i += 4) {
+        if (data[i] > 232 && data[i + 1] > 232 && data[i + 2] > 232) {
+          data[i] = 255
+          data[i + 1] = 248
+          data[i + 2] = 236
+        }
+      }
+      ctx.putImageData(pixels, 0, 0)
+      imageRef.current = sheet
+      setReady(true)
+    }
+  }, [])
+
+  useEffect(() => {
+    const canvas = canvasRef.current
+    const wrap = wrapRef.current
+    if (!canvas || !wrap || !ready) return
+    const ctx = canvas.getContext('2d')
+    if (!ctx) return
+
+    const layout = () => {
+      const width = wrap.clientWidth
+      const height = wrap.clientHeight
+      const dpr = Math.min(window.devicePixelRatio || 1, 2)
+      canvas.width = Math.floor(width * dpr)
+      canvas.height = Math.floor(height * dpr)
+      canvas.style.width = `${width}px`
+      canvas.style.height = `${height}px`
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
+
+      const lanes = [0.38, 0.62, 0.86]
+      walkersRef.current = passersby.map((person, index) => {
+        const lane = index % 3
+        const dir: 1 | -1 = index % 2 === 0 ? 1 : -1
+        const scale = 0.3 + lane * 0.045
+        const slot = Math.floor(index / 3)
+        const x = ((slot + 0.35) / 4) * width + (lane * 28)
+        return {
+          person,
+          x,
+          y: height * lanes[lane],
+          dir,
+          speed: 16 + lane * 6 + (index % 3) * 2,
+          scale,
+          phase: index * 0.7,
+          lane,
+          stopped: stoppedRef.current === person.id,
+        }
+      })
+    }
+
+    layout()
+    const observer = new ResizeObserver(layout)
+    observer.observe(wrap)
+
+    let frame = 0
+    let last = performance.now()
+    const draw = (now: number) => {
+      const dt = Math.min(0.05, (now - last) / 1000)
+      last = now
+      const width = wrap.clientWidth
+      const height = wrap.clientHeight
+      ctx.clearRect(0, 0, width, height)
+
+      const sheet = imageRef.current
+      const walkers = [...walkersRef.current].sort((a, b) => a.lane - b.lane)
+      const labelBoxes: { left: number; right: number; y: number }[] = []
+      for (const walker of walkers) {
+        walker.stopped = stoppedRef.current === walker.person.id
+        const w = CELL_W * walker.scale
+        if (walker.stopped) {
+          walker.x = Math.min(Math.max(walker.x, 10), Math.max(10, width - w - 10))
+        } else {
+          walker.x += walker.dir * walker.speed * dt
+          walker.phase += dt * 7
+          if (walker.dir === 1 && walker.x > width + 20) walker.x = -w - 10
+          if (walker.dir === -1 && walker.x < -w - 20) walker.x = width + 10
+        }
+        const bob = walker.stopped ? 0 : Math.sin(walker.phase) * 3.2
+        const h = CELL_H * walker.scale
+        const drawY = walker.y - h + bob
+
+        ctx.save()
+        ctx.fillStyle = 'rgba(70, 48, 28, 0.08)'
+        ctx.beginPath()
+        ctx.ellipse(walker.x + w / 2, walker.y + 8, w * 0.28, 6, 0, 0, Math.PI * 2)
+        ctx.fill()
+
+        if (sheet) {
+          const rect = spriteRect(walker.person.sprite)
+          ctx.translate(walker.x + (walker.dir === -1 ? w : 0), drawY)
+          ctx.scale(walker.dir === -1 ? -1 : 1, 1)
+          ctx.drawImage(sheet, rect.sx, rect.sy, CELL_W, CELL_H, 0, 0, w, h)
+        }
+        ctx.restore()
+
+        const live = passersby.find((item) => item.id === walker.person.id) ?? walker.person
+        const label = `${live.name}  夯${live.hang}·拉${live.la}`
+        ctx.font = '500 11px "Noto Sans SC", sans-serif'
+        const labelW = ctx.measureText(label).width
+        let labelX = walker.x + w / 2
+        labelX = Math.min(Math.max(labelX, labelW / 2 + 6), width - labelW / 2 - 6)
+        const labelY = walker.y + 20
+        const box = { left: labelX - labelW / 2, right: labelX + labelW / 2, y: labelY }
+        const overlaps = labelBoxes.some((other) => Math.abs(other.y - box.y) < 16 && box.left < other.right + 6 && box.right > other.left - 6)
+        if (!overlaps || walker.stopped) {
+          labelBoxes.push(box)
+          ctx.fillStyle = 'rgba(243, 234, 219, 0.82)'
+          ctx.fillRect(box.left - 4, labelY - 12, labelW + 8, 16)
+          ctx.fillStyle = '#3b2d24'
+          ctx.textAlign = 'center'
+          ctx.fillText(label, labelX, labelY)
+        }
+      }
+      frame = requestAnimationFrame(draw)
+    }
+    frame = requestAnimationFrame(draw)
+
+    return () => {
+      cancelAnimationFrame(frame)
+      observer.disconnect()
+    }
+  }, [passersby, ready])
+
+  const hitTest = (clientX: number, clientY: number) => {
+    const canvas = canvasRef.current
+    if (!canvas) return null
+    const rect = canvas.getBoundingClientRect()
+    const x = clientX - rect.left
+    const y = clientY - rect.top
+    const hits = walkersRef.current
+      .map((walker) => {
+        const w = CELL_W * walker.scale
+        const h = CELL_H * walker.scale
+        const left = walker.x
+        const top = walker.y - h
+        const inside = x >= left - 8 && x <= left + w + 8 && y >= top - 8 && y <= walker.y + 40
+        return { walker, inside, depth: walker.lane }
+      })
+      .filter((item) => item.inside)
+      .sort((a, b) => b.depth - a.depth)
+    return hits[0]?.walker ?? null
+  }
+
+  const handlePointer = (clientX: number, clientY: number) => {
+    const walker = hitTest(clientX, clientY)
+    if (!walker) return
+    const now = performance.now()
+    const last = lastTapRef.current
+    if (last && last.id === walker.person.id && now - last.time < 340) {
+      lastTapRef.current = null
+      const canvas = canvasRef.current
+      const rect = canvas?.getBoundingClientRect()
+      const w = CELL_W * walker.scale
+      const h = CELL_H * walker.scale
+      onPat(walker.person, {
+        x: walker.x + w / 2,
+        y: walker.y - h * 0.72,
+      })
+      if (rect) {
+        // keep coordinates relative to the street wrap
+      }
+      return
+    }
+    lastTapRef.current = { id: walker.person.id, time: now }
+  }
+
+  return (
+    <div className="street-canvas-wrap" ref={wrapRef}>
+      <canvas
+        ref={canvasRef}
+        className="street-canvas"
+        onPointerUp={(event) => {
+          event.preventDefault()
+          handlePointer(event.clientX, event.clientY)
+        }}
+      />
+    </div>
+  )
+}
