@@ -1,7 +1,7 @@
 import { PASSERSBY, SEED_HANG_IDS, SEED_LA_IDS, SEED_RATINGS, SEED_SHARED_IDS } from '../data/catalog'
 import type { AppPersist } from '../types'
 
-const KEY = 'record-code-state-v1'
+const KEY = 'music-road-state-v1'
 
 export function createInitialState(): AppPersist {
   const counts: AppPersist['counts'] = {}

@@ -49,7 +49,7 @@ function Shell() {
         <div className="brand">
           <span className="brand-mark" aria-hidden="true" />
           <div>
-            <strong>Record Code</strong>
+            <strong>Music Road</strong>
             <em>街区唱片</em>
           </div>
         </div>

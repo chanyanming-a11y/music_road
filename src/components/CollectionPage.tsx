@@ -92,6 +92,7 @@ export function CollectionPage({ onSearch }: { onSearch: () => void }) {
 
   return (
     <section className="collection" style={{ backgroundColor: bg }}>
+      <p className="collection-brand">Music Road</p>
       <div className="category-row">
         {CATEGORIES.map((item) => (
           <button

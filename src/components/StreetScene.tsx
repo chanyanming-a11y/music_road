@@ -45,7 +45,7 @@ export function StreetScene({ stoppedId, onPat }: StreetSceneProps) {
 
   useEffect(() => {
     const img = new Image()
-    img.src = '/peeps/all-peeps.png'
+    img.src = `${import.meta.env.BASE_URL}peeps/all-peeps.png`
     img.onload = () => {
       const sheet = document.createElement('canvas')
       sheet.width = img.naturalWidth

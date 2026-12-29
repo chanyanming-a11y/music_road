@@ -346,6 +346,14 @@ img { max-width: 100%; display: block; }
 .category-box.on { background: rgba(178, 58, 47, 0.1); }
 
 .collection { transition: background-color 0.45s ease; background: transparent; }
+.collection-brand {
+  margin: 0;
+  padding: 0 16px 6px;
+  color: var(--ink-soft);
+  font-family: Fraunces, "Noto Serif SC", serif;
+  font-size: 13px;
+  letter-spacing: 0.08em;
+}
 .app-frame { transition: background-color 0.45s ease; }
 .collection-tools { justify-content: space-between; padding: 0 16px 6px; }
 .playlist-stage { position: relative; flex: 1; min-height: 0; }

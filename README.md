@@ -1,6 +1,8 @@
-# Record Code
+# Music Road
 
 移动优先的开放音乐推荐与分享社区。街区里的路人各自带着一首歌，拍一拍就能打招呼；听完必须点评「夯」或「拉」，再用搜歌分享换一张点评券。
+
+线上地址：https://chanyanming-a11y.github.io/music_road/
 
 ## 本地运行
 
@@ -9,7 +11,11 @@ npm install
 npm run dev
 ```
 
-开发服务器默认在 `http://127.0.0.1:43123`。
+开发服务器默认在 `http://127.0.0.1:43123/music_road/`。
+
+## 部署
+
+推送到 `main` 后，GitHub Actions 会构建静态站点并发布到 GitHub Pages。Vite 的 `base` 为 `/music_road/`。
 
 ## 说明
 
