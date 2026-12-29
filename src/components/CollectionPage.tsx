@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type PointerEvent } from 'react'
 import { previewPlayer } from '../lib/player'
+import { safeHttpsUrl } from '../lib/safeUrl'
 import { playTick, unlockAudio } from '../lib/sound'
 import { usePlayer } from '../lib/usePlayer'
 import { useApp } from '../state/AppState'
@@ -12,17 +13,21 @@ const CATEGORIES: { id: CategoryId; label: string }[] = [
 ]
 
 export function CollectionPage({ onSearch }: { onSearch: () => void }) {
-  const { listOf, state, setSoundOn, deleteSong, tryRate, showToast } = useApp()
+  const { listOf, state, setSoundOn, deleteSong, showToast } = useApp()
   const [category, setCategory] = useState<CategoryId>('shared')
   const songs = listOf(category)
   const [active, setActive] = useState(0)
   const scrollerRef = useRef<HTMLDivElement>(null)
+  const stageRef = useRef<HTMLDivElement>(null)
+  const coverRef = useRef<HTMLDivElement>(null)
   const rowRefs = useRef<(HTMLButtonElement | null)[]>([])
   const dragRef = useRef<{ dx: number; dy: number; x: number; y: number } | null>(null)
   const [coverPos, setCoverPos] = useState({ x: 0, y: 0 })
   const player = usePlayer()
+  const skipTick = useRef(true)
   const current = songs[Math.min(active, Math.max(0, songs.length - 1))]
   const bg = current?.bgColor ?? '#f3eadb'
+  const artworkUrl = current ? safeHttpsUrl(current.artworkUrl) : null
 
   useEffect(() => {
     setActive(0)
@@ -38,6 +43,10 @@ export function CollectionPage({ onSearch }: { onSearch: () => void }) {
       frame.style.backgroundColor = ''
     }
   }, [bg])
+
+  useEffect(() => () => {
+    previewPlayer.pause()
+  }, [])
 
   useEffect(() => {
     const el = scrollerRef.current
@@ -55,14 +64,19 @@ export function CollectionPage({ onSearch }: { onSearch: () => void }) {
           best = index
         }
       })
-      setActive((prev) => {
-        if (prev !== best) playTick(state.soundOn)
-        return best
-      })
+      setActive((prev) => (prev === best ? prev : best))
     }
     el.addEventListener('scroll', onScroll, { passive: true })
     return () => el.removeEventListener('scroll', onScroll)
-  }, [songs, state.soundOn])
+  }, [songs])
+
+  useEffect(() => {
+    if (skipTick.current) {
+      skipTick.current = false
+      return
+    }
+    playTick(state.soundOn)
+  }, [active, state.soundOn])
 
   const counts = useMemo(
     () => ({
@@ -73,7 +87,26 @@ export function CollectionPage({ onSearch }: { onSearch: () => void }) {
     [listOf],
   )
 
+  const clampCover = (nextX: number, nextY: number) => {
+    const stage = stageRef.current
+    const cover = coverRef.current
+    if (!stage || !cover) return { x: nextX, y: nextY }
+    const coverW = cover.offsetWidth
+    const coverH = cover.offsetHeight
+    const defaultLeft = stage.clientWidth - 16 - coverW
+    const defaultTop = stage.clientHeight - 18 - coverH
+    const minX = 8 - defaultLeft
+    const maxX = stage.clientWidth - 8 - coverW - defaultLeft
+    const minY = 8 - defaultTop
+    const maxY = stage.clientHeight - 8 - coverH - defaultTop
+    return {
+      x: Math.min(maxX, Math.max(minX, nextX)),
+      y: Math.min(maxY, Math.max(minY, nextY)),
+    }
+  }
+
   const onCoverPointerDown = (event: PointerEvent<HTMLDivElement>) => {
+    event.preventDefault()
     event.currentTarget.setPointerCapture(event.pointerId)
     dragRef.current = { dx: event.clientX, dy: event.clientY, x: coverPos.x, y: coverPos.y }
   }
@@ -81,10 +114,7 @@ export function CollectionPage({ onSearch }: { onSearch: () => void }) {
     if (!dragRef.current) return
     const nextX = dragRef.current.x + (event.clientX - dragRef.current.dx)
     const nextY = dragRef.current.y + (event.clientY - dragRef.current.dy)
-    setCoverPos({
-      x: Math.min(24, Math.max(-180, nextX)),
-      y: Math.min(20, Math.max(-220, nextY)),
-    })
+    setCoverPos(clampCover(nextX, nextY))
   }
   const onCoverPointerUp = () => {
     dragRef.current = null
@@ -125,7 +155,7 @@ export function CollectionPage({ onSearch }: { onSearch: () => void }) {
           <button className="solid-btn" onClick={onSearch}>去搜一首歌</button>
         </div>
       ) : (
-        <div className="playlist-stage">
+        <div className="playlist-stage" ref={stageRef}>
           <div className="playlist" ref={scrollerRef}>
             {songs.map((song, index) => (
               <PlaylistRow
@@ -145,13 +175,13 @@ export function CollectionPage({ onSearch }: { onSearch: () => void }) {
                 onDelete={() => deleteSong(category, song.id)}
                 onLocked={() => {
                   if (state.ratings[song.id]) showToast('咱不回头')
-                  else tryRate(song.id, category === 'la' ? 'la' : 'hang')
                 }}
               />
             ))}
           </div>
           {current ? (
             <div
+              ref={coverRef}
               className="preview-cover"
               style={{ transform: `translate(${coverPos.x}px, ${coverPos.y}px)` }}
               onPointerDown={onCoverPointerDown}
@@ -159,7 +189,7 @@ export function CollectionPage({ onSearch }: { onSearch: () => void }) {
               onPointerUp={onCoverPointerUp}
               onPointerCancel={onCoverPointerUp}
             >
-              <img src={current.artworkUrl} alt={`${current.title} 封面`} draggable={false} />
+              {artworkUrl ? <img src={artworkUrl} alt={`${current.title} 封面`} draggable={false} /> : null}
             </div>
           ) : null}
         </div>

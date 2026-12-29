@@ -1,5 +1,6 @@
-import { useRef } from 'react'
+import { useEffect, useRef } from 'react'
 import { previewPlayer } from '../lib/player'
+import { safeHttpsUrl } from '../lib/safeUrl'
 import { formatTime, usePlayer } from '../lib/usePlayer'
 import { useApp } from '../state/AppState'
 import type { Passerby } from '../types'
@@ -16,9 +17,19 @@ export function SongDetail({ person, onBack, onSearch }: SongDetailProps) {
   const player = usePlayer()
   const lastTitleTap = useRef(0)
   const rating = song ? state.ratings[song.id] : undefined
-  const listened = Boolean(state.pending?.listened || rating || (player.songId === song?.id && player.current > 0.4))
+  const heardEnough = Boolean(song && player.songId === song.id && player.current >= 0.4)
+  const listened = Boolean(state.pending?.listened || rating || heardEnough)
   const playing = Boolean(song && player.songId === song.id && player.playing)
   const progress = player.duration > 0 ? Math.min(1, player.current / player.duration) : 0
+  const artworkUrl = song ? safeHttpsUrl(song.artworkUrl) : null
+
+  useEffect(() => {
+    if (heardEnough) markListened()
+  }, [heardEnough, markListened])
+
+  useEffect(() => () => {
+    previewPlayer.pause()
+  }, [])
 
   if (!song) {
     return (
@@ -30,7 +41,7 @@ export function SongDetail({ person, onBack, onSearch }: SongDetailProps) {
   }
 
   const togglePlay = () => {
-    void previewPlayer.toggle(song.id, song.previewUrl).then(() => markListened())
+    void previewPlayer.toggle(song.id, song.previewUrl)
   }
 
   const onTitlePointer = () => {
@@ -41,6 +52,18 @@ export function SongDetail({ person, onBack, onSearch }: SongDetailProps) {
       return
     }
     lastTitleTap.current = now
+  }
+
+  const rate = (next: 'hang' | 'la') => {
+    if (rating) {
+      tryRate(song.id, next, person.id)
+      return
+    }
+    if (!listened) {
+      showToast('先听完这一小段，再点评。')
+      return
+    }
+    tryRate(song.id, next, person.id)
   }
 
   return (
@@ -64,10 +87,10 @@ export function SongDetail({ person, onBack, onSearch }: SongDetailProps) {
 
       <div className={`vinyl-stage ${playing ? 'is-playing' : ''}`}>
         <div className="vinyl">
-          <img src={song.artworkUrl} alt={`${song.title} 封面`} />
+          {artworkUrl ? <img src={artworkUrl} alt={`${song.title} 封面`} /> : null}
         </div>
         <div className="sleeve">
-          <img src={song.artworkUrl} alt="" />
+          {artworkUrl ? <img src={artworkUrl} alt="" /> : null}
         </div>
       </div>
 
@@ -95,28 +118,10 @@ export function SongDetail({ person, onBack, onSearch }: SongDetailProps) {
       </div>
 
       <div className="rate-row">
-        <button
-          className={`rate hang ${rating === 'hang' ? 'locked' : ''}`}
-          onClick={() => {
-            if (!listened) {
-              showToast('先听完这一小段，再点评。')
-              return
-            }
-            tryRate(song.id, 'hang', person.id)
-          }}
-        >
+        <button className={`rate hang ${rating === 'hang' ? 'locked' : ''}`} onClick={() => rate('hang')}>
           夯
         </button>
-        <button
-          className={`rate la ${rating === 'la' ? 'locked' : ''}`}
-          onClick={() => {
-            if (!listened) {
-              showToast('先听完这一小段，再点评。')
-              return
-            }
-            tryRate(song.id, 'la', person.id)
-          }}
-        >
+        <button className={`rate la ${rating === 'la' ? 'locked' : ''}`} onClick={() => rate('la')}>
           拉
         </button>
       </div>

@@ -1,3 +1,4 @@
+import { safeHttpsUrl } from './safeUrl'
 import { FallbackBeat, unlockAudio } from './sound'
 
 export interface PlayerSnapshot {
@@ -17,6 +18,7 @@ class PreviewPlayer {
   private songId: string | null = null
   private usingFallback = false
   private raf = 0
+  private playToken = 0
 
   constructor() {
     this.audio.preload = 'auto'
@@ -25,7 +27,7 @@ class PreviewPlayer {
       this.emit()
     })
     this.audio.addEventListener('error', () => {
-      if (this.songId) void this.startFallback()
+      if (this.songId) void this.startFallback(this.playToken)
     })
   }
 
@@ -64,7 +66,15 @@ class PreviewPlayer {
       return
     }
     if (snap.songId === songId && !snap.playing && !this.usingFallback && this.audio.currentTime > 0 && !this.audio.ended) {
-      await this.audio.play()
+      const token = this.playToken
+      try {
+        await this.audio.play()
+      } catch {
+        if (token !== this.playToken) return
+        await this.startFallback(token)
+        return
+      }
+      if (token !== this.playToken) return
       this.loop()
       this.emit()
       return
@@ -74,15 +84,26 @@ class PreviewPlayer {
 
   async play(songId: string, previewUrl: string) {
     await unlockAudio()
+    const token = ++this.playToken
     this.stopFallback()
+    this.audio.pause()
     this.songId = songId
     this.usingFallback = false
-    this.audio.src = previewUrl
+    const safeUrl = safeHttpsUrl(previewUrl)
+    if (!safeUrl) {
+      await this.startFallback(token)
+      return
+    }
+    this.audio.src = safeUrl
     try {
       await this.audio.play()
+      if (token !== this.playToken) return
       this.loop()
-    } catch {
-      await this.startFallback()
+    } catch (error) {
+      if (token !== this.playToken) return
+      if (error instanceof DOMException && error.name === 'AbortError') return
+      await this.startFallback(token)
+      return
     }
     this.emit()
   }
@@ -94,6 +115,7 @@ class PreviewPlayer {
   }
 
   stop() {
+    this.playToken += 1
     this.audio.pause()
     this.audio.removeAttribute('src')
     this.audio.load()
@@ -102,8 +124,10 @@ class PreviewPlayer {
     this.emit()
   }
 
-  private async startFallback() {
+  private async startFallback(token: number) {
+    if (token !== this.playToken) return
     await unlockAudio()
+    if (token !== this.playToken) return
     this.audio.pause()
     this.usingFallback = true
     this.fallback.start()

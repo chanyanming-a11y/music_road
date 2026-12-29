@@ -16,7 +16,7 @@ interface Walker {
 
 interface StreetSceneProps {
   stoppedId: string | null
-  onPat: (person: Passerby, anchor: { x: number; y: number }) => void
+  onPat: (person: Passerby) => void
 }
 
 const COLS = 15
@@ -32,6 +32,28 @@ function spriteRect(index: number) {
   }
 }
 
+function makeWalkers(passersby: Passerby[], width: number, height: number, stoppedId: string | null): Walker[] {
+  const lanes = [0.38, 0.62, 0.86]
+  return passersby.map((person, index) => {
+    const lane = index % 3
+    const dir: 1 | -1 = index % 2 === 0 ? 1 : -1
+    const scale = 0.3 + lane * 0.045
+    const slot = Math.floor(index / 3)
+    const x = ((slot + 0.35) / 4) * width + (lane * 28)
+    return {
+      person,
+      x,
+      y: height * lanes[lane],
+      dir,
+      speed: 16 + lane * 6 + (index % 3) * 2,
+      scale,
+      phase: index * 0.7,
+      lane,
+      stopped: stoppedId === person.id,
+    }
+  })
+}
+
 export function StreetScene({ stoppedId, onPat }: StreetSceneProps) {
   const { passersby } = useApp()
   const canvasRef = useRef<HTMLCanvasElement>(null)
@@ -40,13 +62,19 @@ export function StreetScene({ stoppedId, onPat }: StreetSceneProps) {
   const imageRef = useRef<HTMLCanvasElement | null>(null)
   const lastTapRef = useRef<{ id: string; time: number } | null>(null)
   const stoppedRef = useRef(stoppedId)
+  const passersbyRef = useRef(passersby)
+  const sizeRef = useRef({ width: 0, height: 0 })
   const [ready, setReady] = useState(false)
+  const [ripple, setRipple] = useState<{ x: number; y: number } | null>(null)
   stoppedRef.current = stoppedId
+  passersbyRef.current = passersby
 
   useEffect(() => {
+    let cancelled = false
     const img = new Image()
     img.src = `${import.meta.env.BASE_URL}peeps/all-peeps.png`
     img.onload = () => {
+      if (cancelled) return
       const sheet = document.createElement('canvas')
       sheet.width = img.naturalWidth
       sheet.height = img.naturalHeight
@@ -66,6 +94,9 @@ export function StreetScene({ stoppedId, onPat }: StreetSceneProps) {
       imageRef.current = sheet
       setReady(true)
     }
+    return () => {
+      cancelled = true
+    }
   }, [])
 
   useEffect(() => {
@@ -75,39 +106,32 @@ export function StreetScene({ stoppedId, onPat }: StreetSceneProps) {
     const ctx = canvas.getContext('2d')
     if (!ctx) return
 
-    const layout = () => {
+    const resizeCanvas = () => {
       const width = wrap.clientWidth
       const height = wrap.clientHeight
-      const dpr = Math.min(window.devicePixelRatio || 1, 2)
-      canvas.width = Math.floor(width * dpr)
-      canvas.height = Math.floor(height * dpr)
+      const dpr = Math.min(window.devicePixelRatio || 1, 3)
+      canvas.width = Math.max(1, Math.floor(width * dpr))
+      canvas.height = Math.max(1, Math.floor(height * dpr))
       canvas.style.width = `${width}px`
       canvas.style.height = `${height}px`
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
 
-      const lanes = [0.38, 0.62, 0.86]
-      walkersRef.current = passersby.map((person, index) => {
-        const lane = index % 3
-        const dir: 1 | -1 = index % 2 === 0 ? 1 : -1
-        const scale = 0.3 + lane * 0.045
-        const slot = Math.floor(index / 3)
-        const x = ((slot + 0.35) / 4) * width + (lane * 28)
-        return {
-          person,
-          x,
-          y: height * lanes[lane],
-          dir,
-          speed: 16 + lane * 6 + (index % 3) * 2,
-          scale,
-          phase: index * 0.7,
-          lane,
-          stopped: stoppedRef.current === person.id,
-        }
-      })
+      const prev = sizeRef.current
+      if (!walkersRef.current.length || prev.width === 0 || prev.height === 0) {
+        walkersRef.current = makeWalkers(passersbyRef.current, width, height, stoppedRef.current)
+      } else if (prev.width !== width || prev.height !== height) {
+        const lanes = [0.38, 0.62, 0.86]
+        walkersRef.current = walkersRef.current.map((walker) => ({
+          ...walker,
+          x: prev.width ? (walker.x / prev.width) * width : walker.x,
+          y: height * lanes[walker.lane],
+        }))
+      }
+      sizeRef.current = { width, height }
     }
 
-    layout()
-    const observer = new ResizeObserver(layout)
+    resizeCanvas()
+    const observer = new ResizeObserver(resizeCanvas)
     observer.observe(wrap)
 
     let frame = 0
@@ -151,7 +175,7 @@ export function StreetScene({ stoppedId, onPat }: StreetSceneProps) {
         }
         ctx.restore()
 
-        const live = passersby.find((item) => item.id === walker.person.id) ?? walker.person
+        const live = passersbyRef.current.find((item) => item.id === walker.person.id) ?? walker.person
         const label = `${live.name}  夯${live.hang}·拉${live.la}`
         ctx.font = '500 11px "Noto Sans SC", sans-serif'
         const labelW = ctx.measureText(label).width
@@ -177,7 +201,7 @@ export function StreetScene({ stoppedId, onPat }: StreetSceneProps) {
       cancelAnimationFrame(frame)
       observer.disconnect()
     }
-  }, [passersby, ready])
+  }, [ready])
 
   const hitTest = (clientX: number, clientY: number) => {
     const canvas = canvasRef.current
@@ -206,17 +230,14 @@ export function StreetScene({ stoppedId, onPat }: StreetSceneProps) {
     const last = lastTapRef.current
     if (last && last.id === walker.person.id && now - last.time < 340) {
       lastTapRef.current = null
-      const canvas = canvasRef.current
-      const rect = canvas?.getBoundingClientRect()
       const w = CELL_W * walker.scale
       const h = CELL_H * walker.scale
-      onPat(walker.person, {
+      setRipple({
         x: walker.x + w / 2,
         y: walker.y - h * 0.72,
       })
-      if (rect) {
-        // keep coordinates relative to the street wrap
-      }
+      window.setTimeout(() => setRipple(null), 700)
+      onPat(walker.person)
       return
     }
     lastTapRef.current = { id: walker.person.id, time: now }
@@ -232,6 +253,7 @@ export function StreetScene({ stoppedId, onPat }: StreetSceneProps) {
           handlePointer(event.clientX, event.clientY)
         }}
       />
+      {ripple ? <span className="pat-ripple" style={{ left: ripple.x, top: ripple.y }} /> : null}
     </div>
   )
 }

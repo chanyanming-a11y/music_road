@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { localSearch, searchItunes } from '../lib/itunes'
 import { previewPlayer } from '../lib/player'
+import { safeHttpsUrl } from '../lib/safeUrl'
 import { usePlayer } from '../lib/usePlayer'
 import { useApp } from '../state/AppState'
 import type { Song } from '../types'
@@ -23,14 +24,17 @@ export function SongSearch({ onClose }: SongSearchProps) {
     const term = query.trim()
     if (!term) {
       setResults(localSearch('', state.extraSongs))
+      setLoading(false)
       return
     }
     const local = localSearch(term, state.extraSongs)
     setResults(local)
+    const controller = new AbortController()
     const timer = window.setTimeout(() => {
       setLoading(true)
-      searchItunes(term)
+      searchItunes(term, controller.signal)
         .then((remote) => {
+          if (controller.signal.aborted) return
           const merged = [...remote]
           for (const song of local) {
             if (!merged.some((item) => item.id === song.id)) merged.push(song)
@@ -38,15 +42,24 @@ export function SongSearch({ onClose }: SongSearchProps) {
           setResults(merged)
         })
         .catch(() => {
+          if (controller.signal.aborted) return
           setResults(local)
           setVoiceNote('线上搜索暂时不可用，先看店里的结果。')
         })
-        .finally(() => setLoading(false))
+        .finally(() => {
+          if (!controller.signal.aborted) setLoading(false)
+        })
     }, 280)
-    return () => window.clearTimeout(timer)
+    return () => {
+      controller.abort()
+      window.clearTimeout(timer)
+    }
   }, [query, state.extraSongs])
 
-  useEffect(() => () => recognitionRef.current?.abort(), [])
+  useEffect(() => () => {
+    recognitionRef.current?.abort()
+    previewPlayer.pause()
+  }, [])
 
   const startVoice = () => {
     const Ctor = window.SpeechRecognition ?? window.webkitSpeechRecognition
@@ -103,9 +116,10 @@ export function SongSearch({ onClose }: SongSearchProps) {
       <ul className="search-results">
         {results.map((song) => {
           const playing = player.songId === song.id && player.playing
+          const artworkUrl = safeHttpsUrl(song.artworkUrl)
           return (
             <li key={song.id}>
-              <img src={song.artworkUrl} alt="" />
+              {artworkUrl ? <img src={artworkUrl} alt="" /> : <span className="cover-fallback" />}
               <div>
                 <strong>{song.title}</strong>
                 <span>{song.artist}</span>

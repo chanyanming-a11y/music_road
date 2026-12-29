@@ -53,6 +53,10 @@ export class FallbackBeat {
 
     const pulse = () => {
       if (!this.playing) return
+      if (this.elapsed() >= 30) {
+        this.stop()
+        return
+      }
       const now = context.currentTime
       const osc = context.createOscillator()
       const gain = context.createGain()
@@ -70,7 +74,8 @@ export class FallbackBeat {
   }
 
   elapsed() {
-    if (!this.playing || !ctx) return 0
+    if (!ctx) return 0
+    if (!this.playing && this.startedAt === 0) return 0
     return Math.min(30, ctx.currentTime - this.startedAt)
   }
 

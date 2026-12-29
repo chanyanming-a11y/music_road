@@ -1,7 +1,9 @@
-import { PASSERSBY, SEED_HANG_IDS, SEED_LA_IDS, SEED_RATINGS, SEED_SHARED_IDS } from '../data/catalog'
-import type { AppPersist } from '../types'
+import { PASSERSBY, SEED_HANG_IDS, SEED_LA_IDS, SEED_RATINGS, SEED_SHARED_IDS, SONGS } from '../data/catalog'
+import type { AppPersist, PendingListen, Rating, Song } from '../types'
+import { safeHttpsUrl } from './safeUrl'
 
 const KEY = 'music-road-state-v1'
+const SONG_IDS = new Set(SONGS.map((song) => song.id))
 
 export function createInitialState(): AppPersist {
   const counts: AppPersist['counts'] = {}
@@ -26,35 +28,131 @@ export function createInitialState(): AppPersist {
   }
 }
 
+function asStringArray(value: unknown, fallback: string[] = []): string[] {
+  if (!Array.isArray(value)) return fallback
+  const seen = new Set<string>()
+  const next: string[] = []
+  for (const item of value) {
+    if (typeof item !== 'string' || !item || seen.has(item)) continue
+    seen.add(item)
+    next.push(item)
+  }
+  return next
+}
+
+function asRating(value: unknown): Rating | null {
+  return value === 'hang' || value === 'la' ? value : null
+}
+
+function sanitizeSong(value: unknown): Song | null {
+  if (!value || typeof value !== 'object') return null
+  const song = value as Partial<Song>
+  if (typeof song.id !== 'string' || !song.id) return null
+  if (typeof song.title !== 'string' || typeof song.artist !== 'string') return null
+  const previewUrl = safeHttpsUrl(song.previewUrl)
+  const artworkUrl = safeHttpsUrl(song.artworkUrl)
+  if (!previewUrl || !artworkUrl) return null
+  const trackId = typeof song.trackId === 'number' && Number.isFinite(song.trackId) ? song.trackId : 0
+  const bgColor = typeof song.bgColor === 'string' && /^#[0-9a-fA-F]{3,8}$/.test(song.bgColor) ? song.bgColor : '#E7D3B0'
+  return {
+    id: song.id,
+    trackId,
+    title: song.title.slice(0, 180),
+    artist: song.artist.slice(0, 180),
+    album: typeof song.album === 'string' ? song.album.slice(0, 180) : '',
+    previewUrl,
+    artworkUrl,
+    bgColor,
+  }
+}
+
+function sanitizeRatings(value: unknown, fallback: Record<string, Rating>): Record<string, Rating> {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return { ...fallback }
+  const next: Record<string, Rating> = { ...fallback }
+  for (const [id, rating] of Object.entries(value as Record<string, unknown>)) {
+    const safe = asRating(rating)
+    if (safe) next[id] = safe
+  }
+  return next
+}
+
+function sanitizeCounts(value: unknown, fallback: AppPersist['counts']): AppPersist['counts'] {
+  const next: AppPersist['counts'] = { ...fallback }
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return next
+  for (const person of PASSERSBY) {
+    const entry = (value as Record<string, unknown>)[person.id]
+    if (!entry || typeof entry !== 'object') continue
+    const hang = (entry as { hang?: unknown }).hang
+    const la = (entry as { la?: unknown }).la
+    next[person.id] = {
+      hang: typeof hang === 'number' && Number.isFinite(hang) ? Math.max(0, Math.floor(hang)) : fallback[person.id].hang,
+      la: typeof la === 'number' && Number.isFinite(la) ? Math.max(0, Math.floor(la)) : fallback[person.id].la,
+    }
+  }
+  return next
+}
+
+function sanitizePending(value: unknown): PendingListen | null {
+  if (!value || typeof value !== 'object') return null
+  const pending = value as Partial<PendingListen>
+  if (typeof pending.passerbyId !== 'string' || typeof pending.songId !== 'string') return null
+  if (!PASSERSBY.some((person) => person.id === pending.passerbyId)) return null
+  return {
+    passerbyId: pending.passerbyId,
+    songId: pending.songId,
+    listened: Boolean(pending.listened),
+  }
+}
+
+function sanitizeTickets(value: unknown, fallback: number) {
+  if (typeof value !== 'number' || !Number.isFinite(value)) return fallback
+  return Math.max(0, Math.min(999, Math.floor(value)))
+}
+
+export function sanitizeState(parsed: unknown): AppPersist {
+  const fallback = createInitialState()
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return fallback
+  const raw = parsed as Partial<AppPersist> & { deletedIds?: unknown }
+  const extraSongs = Array.isArray(raw.extraSongs)
+    ? raw.extraSongs.map(sanitizeSong).filter((song): song is Song => Boolean(song && !SONG_IDS.has(song.id)))
+    : []
+  const deletedLegacy = asStringArray(raw.deletedIds)
+  return {
+    tickets: sanitizeTickets(raw.tickets, fallback.tickets),
+    pending: sanitizePending(raw.pending),
+    ratings: sanitizeRatings(raw.ratings, fallback.ratings),
+    counts: sanitizeCounts(raw.counts, fallback.counts),
+    deletedShared: asStringArray(raw.deletedShared, deletedLegacy),
+    deletedHang: asStringArray(raw.deletedHang, deletedLegacy),
+    deletedLa: asStringArray(raw.deletedLa, deletedLegacy),
+    sharedIds: asStringArray(raw.sharedIds, fallback.sharedIds),
+    hangIds: asStringArray(raw.hangIds, fallback.hangIds),
+    laIds: asStringArray(raw.laIds, fallback.laIds),
+    extraSongs,
+    earnedShareIds: asStringArray(
+      raw.earnedShareIds,
+      [...new Set([...fallback.earnedShareIds, ...asStringArray(raw.sharedIds)])],
+    ),
+    onboardingSeen: Boolean(raw.onboardingSeen),
+    soundOn: raw.soundOn !== false,
+  }
+}
+
 export function loadState(): AppPersist {
   const fallback = createInitialState()
   try {
     const raw = localStorage.getItem(KEY)
     if (!raw) return fallback
-    const parsed = JSON.parse(raw) as Partial<AppPersist> & { deletedIds?: string[] }
-    return {
-      ...fallback,
-      ...parsed,
-      ratings: { ...fallback.ratings, ...parsed.ratings },
-      counts: { ...fallback.counts, ...parsed.counts },
-      deletedShared: parsed.deletedShared ?? parsed.deletedIds ?? [],
-      deletedHang: parsed.deletedHang ?? parsed.deletedIds ?? [],
-      deletedLa: parsed.deletedLa ?? parsed.deletedIds ?? [],
-      sharedIds: parsed.sharedIds ?? fallback.sharedIds,
-      hangIds: parsed.hangIds ?? fallback.hangIds,
-      laIds: parsed.laIds ?? fallback.laIds,
-      extraSongs: parsed.extraSongs ?? [],
-      earnedShareIds: parsed.earnedShareIds ?? [...new Set([...fallback.earnedShareIds, ...(parsed.sharedIds ?? [])])],
-      tickets: typeof parsed.tickets === 'number' ? parsed.tickets : fallback.tickets,
-      pending: parsed.pending ?? null,
-      onboardingSeen: Boolean(parsed.onboardingSeen),
-      soundOn: parsed.soundOn ?? true,
-    }
+    return sanitizeState(JSON.parse(raw) as unknown)
   } catch {
     return fallback
   }
 }
 
 export function saveState(state: AppPersist) {
-  localStorage.setItem(KEY, JSON.stringify(state))
+  try {
+    localStorage.setItem(KEY, JSON.stringify(state))
+  } catch {
+    // Quota or private-mode failures should not crash the app.
+  }
 }

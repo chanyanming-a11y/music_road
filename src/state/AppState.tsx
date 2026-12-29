@@ -1,5 +1,6 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { PASSERSBY, SONGS } from '../data/catalog'
+import { safeHttpsUrl } from '../lib/safeUrl'
 import { loadState, saveState } from '../lib/storage'
 import type { AppPersist, CategoryId, Passerby, Rating, Song } from '../types'
 
@@ -32,13 +33,27 @@ function uniquePush(list: string[], id: string) {
   return list.includes(id) ? list : [...list, id]
 }
 
+function sanitizeIncomingSong(song: Song): Song | null {
+  const previewUrl = safeHttpsUrl(song.previewUrl)
+  const artworkUrl = safeHttpsUrl(song.artworkUrl)
+  if (!previewUrl || !artworkUrl || !song.id || !song.title) return null
+  return { ...song, previewUrl, artworkUrl }
+}
+
 export function AppProvider({ children }: { children: ReactNode }) {
   const [state, setState] = useState<AppPersist>(() => loadState())
   const [toast, setToast] = useState<ToastState | null>(null)
+  const toastTimer = useRef<number | null>(null)
+  const stateRef = useRef(state)
+  stateRef.current = state
 
   useEffect(() => {
     saveState(state)
   }, [state])
+
+  useEffect(() => () => {
+    if (toastTimer.current != null) window.clearTimeout(toastTimer.current)
+  }, [])
 
   const songsById = useMemo(() => {
     const map: Record<string, Song> = {}
@@ -60,8 +75,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const showToast = useCallback((text: string) => {
     const id = Date.now()
     setToast({ id, text })
-    window.setTimeout(() => {
+    if (toastTimer.current != null) window.clearTimeout(toastTimer.current)
+    toastTimer.current = window.setTimeout(() => {
       setToast((current) => (current?.id === id ? null : current))
+      toastTimer.current = null
     }, 2200)
   }, [])
 
@@ -81,111 +98,139 @@ export function AppProvider({ children }: { children: ReactNode }) {
     showToast,
     songOf,
     listOf,
-    dismissOnboarding: () => setState((prev) => ({ ...prev, onboardingSeen: true })),
-    setSoundOn: (on) => setState((prev) => ({ ...prev, soundOn: on })),
+    dismissOnboarding: () => {
+      const next = { ...stateRef.current, onboardingSeen: true }
+      stateRef.current = next
+      setState(next)
+    },
+    setSoundOn: (on) => {
+      const next = { ...stateRef.current, soundOn: on }
+      stateRef.current = next
+      setState(next)
+    },
     tryRate: (songId, rating, passerbyId) => {
-      const existing = state.ratings[songId]
-      if (existing) {
+      const prev = stateRef.current
+      if (prev.ratings[songId]) {
         showToast('咱不回头')
         return false
       }
-      setState((prev) => {
-        if (prev.ratings[songId]) return prev
-        const next: AppPersist = {
-          ...prev,
-          ratings: { ...prev.ratings, [songId]: rating },
-          hangIds: rating === 'hang' ? uniquePush(prev.hangIds, songId) : prev.hangIds,
-          laIds: rating === 'la' ? uniquePush(prev.laIds, songId) : prev.laIds,
-          deletedHang: rating === 'hang' ? prev.deletedHang.filter((id) => id !== songId) : prev.deletedHang,
-          deletedLa: rating === 'la' ? prev.deletedLa.filter((id) => id !== songId) : prev.deletedLa,
-          pending: prev.pending?.songId === songId ? null : prev.pending,
+      const next: AppPersist = {
+        ...prev,
+        ratings: { ...prev.ratings, [songId]: rating },
+        hangIds: rating === 'hang' ? uniquePush(prev.hangIds, songId) : prev.hangIds,
+        laIds: rating === 'la' ? uniquePush(prev.laIds, songId) : prev.laIds,
+        deletedHang: rating === 'hang' ? prev.deletedHang.filter((id) => id !== songId) : prev.deletedHang,
+        deletedLa: rating === 'la' ? prev.deletedLa.filter((id) => id !== songId) : prev.deletedLa,
+        pending: prev.pending?.songId === songId ? null : prev.pending,
+      }
+      if (passerbyId) {
+        const current = next.counts[passerbyId] ?? { hang: 0, la: 0 }
+        next.counts = {
+          ...next.counts,
+          [passerbyId]: {
+            hang: current.hang + (rating === 'hang' ? 1 : 0),
+            la: current.la + (rating === 'la' ? 1 : 0),
+          },
         }
-        if (passerbyId) {
-          const current = next.counts[passerbyId] ?? { hang: 0, la: 0 }
-          next.counts = {
-            ...next.counts,
-            [passerbyId]: {
-              hang: current.hang + (rating === 'hang' ? 1 : 0),
-              la: current.la + (rating === 'la' ? 1 : 0),
-            },
-          }
-        }
-        return next
-      })
+      }
+      stateRef.current = next
+      setState(next)
       showToast(rating === 'hang' ? '已记下：夯。对方也得到一次分享机会。' : '已记下：拉。对方也得到一次分享机会。')
       return true
     },
     unlockPasserby: (passerbyId) => {
-      const person = passersby.find((item) => item.id === passerbyId)
+      const prev = stateRef.current
+      const person = PASSERSBY.find((item) => item.id === passerbyId)
       if (!person || !songsById[person.songId]) return 'missing'
-      if (state.pending && state.pending.songId !== person.songId) return 'pending'
-      if (state.pending?.songId === person.songId) return 'ok'
-      if (state.ratings[person.songId]) return 'ok'
-      if (state.tickets <= 0) return 'no-ticket'
-      setState((prev) => ({
+      if (prev.pending && prev.pending.songId !== person.songId) return 'pending'
+      if (prev.pending?.songId === person.songId || prev.ratings[person.songId]) return 'ok'
+      if (prev.tickets <= 0) return 'no-ticket'
+      const next = {
         ...prev,
         tickets: prev.tickets - 1,
         pending: { passerbyId, songId: person.songId, listened: false },
-      }))
+      }
+      stateRef.current = next
+      setState(next)
       return 'ok'
     },
-    markListened: () => {
-      setState((prev) => (prev.pending ? { ...prev, pending: { ...prev.pending, listened: true } } : prev))
-    },
+    markListened: useCallback(() => {
+      const prev = stateRef.current
+      if (!prev.pending || prev.pending.listened) return
+      const next = { ...prev, pending: { ...prev.pending, listened: true } }
+      stateRef.current = next
+      setState(next)
+    }, []),
     shareSong: (song) => {
-      const alreadyListed = state.sharedIds.includes(song.id) && !state.deletedShared.includes(song.id)
+      const safeSong = sanitizeIncomingSong(song)
+      if (!safeSong) {
+        showToast('这首歌的试听地址不安全，没法分享。')
+        return
+      }
+      const current = stateRef.current
+      const alreadyListed = current.sharedIds.includes(safeSong.id) && !current.deletedShared.includes(safeSong.id)
+      const alreadyEarned = current.earnedShareIds.includes(safeSong.id)
       if (alreadyListed) {
         showToast('这首已经在「我分享的」里')
         return
       }
-      const alreadyEarned = state.earnedShareIds.includes(song.id)
-      setState((prev) => {
-        const extraSongs = prev.extraSongs.some((item) => item.id === song.id) || SONGS.some((item) => item.id === song.id)
-          ? prev.extraSongs
-          : [...prev.extraSongs, song]
-        const earned = prev.earnedShareIds.includes(song.id)
-        return {
-          ...prev,
-          extraSongs,
-          deletedShared: prev.deletedShared.filter((id) => id !== song.id),
-          sharedIds: uniquePush(prev.sharedIds, song.id),
-          earnedShareIds: uniquePush(prev.earnedShareIds, song.id),
-          tickets: earned ? prev.tickets : prev.tickets + 1,
-        }
-      })
+      const extraSongs = current.extraSongs.some((item) => item.id === safeSong.id) || SONGS.some((item) => item.id === safeSong.id)
+        ? current.extraSongs
+        : [...current.extraSongs, safeSong]
+      const next = {
+        ...current,
+        extraSongs,
+        deletedShared: current.deletedShared.filter((id) => id !== safeSong.id),
+        sharedIds: uniquePush(current.sharedIds, safeSong.id),
+        earnedShareIds: uniquePush(current.earnedShareIds, safeSong.id),
+        tickets: alreadyEarned ? current.tickets : current.tickets + 1,
+      }
+      stateRef.current = next
+      setState(next)
       showToast(alreadyEarned ? '已重新放回「我分享的」' : '已分享，点评券 +1')
     },
     forwardSong: (song) => {
-      const alreadyListed = state.sharedIds.includes(song.id) && !state.deletedShared.includes(song.id)
-      setState((prev) => ({
+      const safeSong = sanitizeIncomingSong(song)
+      if (!safeSong) {
+        showToast('这首歌暂时没法转发。')
+        return
+      }
+      const alreadyListed = stateRef.current.sharedIds.includes(safeSong.id) && !stateRef.current.deletedShared.includes(safeSong.id)
+      const prev = stateRef.current
+      const extraSongs = prev.extraSongs.some((item) => item.id === safeSong.id) || SONGS.some((item) => item.id === safeSong.id)
+        ? prev.extraSongs
+        : [...prev.extraSongs, safeSong]
+      const next = {
         ...prev,
-        deletedShared: prev.deletedShared.filter((id) => id !== song.id),
-        sharedIds: uniquePush(prev.sharedIds, song.id),
-      }))
+        extraSongs,
+        deletedShared: prev.deletedShared.filter((id) => id !== safeSong.id),
+        sharedIds: uniquePush(prev.sharedIds, safeSong.id),
+      }
+      stateRef.current = next
+      setState(next)
       showToast(alreadyListed ? '这首已经在「我分享的」里' : '已转发到「我分享的」')
     },
     deleteSong: (category, songId) => {
-      setState((prev) => {
-        if (category === 'shared') {
-          return {
+      const prev = stateRef.current
+      const next = category === 'shared'
+        ? {
             ...prev,
             deletedShared: uniquePush(prev.deletedShared, songId),
             sharedIds: prev.sharedIds.filter((id) => id !== songId),
           }
-        }
-        if (category === 'hang') {
-          return {
-            ...prev,
-            deletedHang: uniquePush(prev.deletedHang, songId),
-            hangIds: prev.hangIds.filter((id) => id !== songId),
-          }
-        }
-        return {
-          ...prev,
-          deletedLa: uniquePush(prev.deletedLa, songId),
-          laIds: prev.laIds.filter((id) => id !== songId),
-        }
-      })
+        : category === 'hang'
+          ? {
+              ...prev,
+              deletedHang: uniquePush(prev.deletedHang, songId),
+              hangIds: prev.hangIds.filter((id) => id !== songId),
+            }
+          : {
+              ...prev,
+              deletedLa: uniquePush(prev.deletedLa, songId),
+              laIds: prev.laIds.filter((id) => id !== songId),
+            }
+      stateRef.current = next
+      setState(next)
       showToast('已从这一格拿下')
     },
   }
