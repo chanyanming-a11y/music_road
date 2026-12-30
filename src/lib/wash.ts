@@ -80,7 +80,7 @@ export function themeWash(hex: string, theme: ThemeId): string {
     return hslToHex(towardHue(h, 210, 0.55), clamp(s * 0.1, 3, 10), clamp(87 + (l - 50) * 0.025, 85, 91))
   }
   if (theme === 'dusk') {
-    return hslToHex(towardHue(h, 224, 0.62), clamp(s * 0.2, 8, 16), clamp(12 + (l - 50) * 0.02, 10, 15))
+    return hslToHex(towardHue(h, 222, 0.86), clamp(s * 0.12, 6, 12), clamp(11 + (l - 50) * 0.015, 10, 14))
   }
   return hslToHex(h, clamp(s * 0.06, 1, 6), clamp(92 + (l - 50) * 0.02, 90, 95))
 }

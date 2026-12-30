@@ -37,7 +37,6 @@ export function CollectionPage({ onSearch }: { onSearch: () => void }) {
   const bg = current ? themeWash(current.bgColor, theme) : themePaper(theme)
   const artworkUrl = current ? safeHttpsUrl(current.artworkUrl) : null
   const sharedRoad = current ? roadOf(state.shareRoads[current.id]) : null
-  const sharedReason = current && category === 'shared' ? state.shareReasons[current.id] : undefined
   const playingCurrent = Boolean(current && player.songId === current.id && player.playing)
   const progress = playingCurrent && player.duration > 0 ? Math.min(1, player.current / player.duration) : 0
 
@@ -203,6 +202,7 @@ export function CollectionPage({ onSearch }: { onSearch: () => void }) {
                 playing={player.songId === song.id && player.playing}
                 progress={index === active ? progress : 0}
                 roadLabel={roadOf(state.shareRoads[song.id]) ? `${roadOf(state.shareRoads[song.id])?.city} · ${roadOf(state.shareRoads[song.id])?.street}` : null}
+                reason={category === 'shared' ? state.shareReasons[song.id] : undefined}
                 rowRef={(node) => {
                   rowRefs.current[index] = node
                 }}
@@ -231,13 +231,6 @@ export function CollectionPage({ onSearch }: { onSearch: () => void }) {
             </div>
           ) : null}
           {sharedRoad ? <p className="share-road-tag">{sharedRoad.city} · {sharedRoad.street}</p> : null}
-          {sharedReason ? (
-            <aside className="reason-card">
-              <p className="eyebrow">推荐理由</p>
-              {sharedReason.text ? <p>{sharedReason.text}</p> : null}
-              {sharedReason.sketch ? <img src={sharedReason.sketch} alt="手写推荐理由" /> : null}
-            </aside>
-          ) : null}
         </div>
       )}
     </section>
@@ -251,6 +244,7 @@ function PlaylistRow({
   playing,
   progress,
   roadLabel,
+  reason,
   rowRef,
   onFocus,
   onDelete,
@@ -262,6 +256,7 @@ function PlaylistRow({
   playing: boolean
   progress: number
   roadLabel: string | null
+  reason?: { text: string; sketch: string | null }
   rowRef: (node: HTMLButtonElement | null) => void
   onFocus: () => void
   onDelete: () => void
@@ -287,6 +282,13 @@ function PlaylistRow({
             <b style={{ width: `${progress * 100}%` }} />
           </span>
         </div>
+      ) : null}
+      {active && reason ? (
+        <aside className="reason-card reason-inline">
+          <p className="eyebrow">推荐理由</p>
+          {reason.text ? <p>{reason.text}</p> : null}
+          {reason.sketch ? <img src={reason.sketch} alt="手写推荐理由" /> : null}
+        </aside>
       ) : null}
       <div className="playlist-actions">
         {rating ? (

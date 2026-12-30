@@ -102,7 +102,7 @@ export const GLOBE_THEME: Record<ThemeId, GlobeTheme> = {
   },
   afternoon: {
     ocean: '#ECEEEB',
-    land: '#4A6A86',
+    land: '#2C4E6A',
     grid: 'rgba(89, 97, 107, 0.3)',
     rim: '#111418',
     beacon: '#1D4ED8',

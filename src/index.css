@@ -141,24 +141,7 @@ html, body, #root {
   overflow: hidden;
 }
 html, body, .app-frame, .device-stage, .device-bezel {
-  transition:
-    background-color 0.48s ease,
-    color 0.48s ease,
-    border-color 0.48s ease,
-    --paper 0.48s ease,
-    --paper-deep 0.48s ease,
-    --surface 0.48s ease,
-    --ink 0.48s ease,
-    --ink-soft 0.48s ease,
-    --line 0.48s ease,
-    --accent 0.48s ease,
-    --accent-2 0.48s ease,
-    --accent-ink 0.48s ease,
-    --on-accent 0.48s ease,
-    --bezel 0.48s ease,
-    --stage 0.48s ease,
-    --toast-bg 0.48s ease,
-    --toast-fg 0.48s ease;
+  transition: background-color 0.48s ease, color 0.48s ease, border-color 0.48s ease;
 }
 body {
   min-height: 100dvh;
@@ -879,11 +862,11 @@ img { max-width: 100%; display: block; }
   overflow-x: hidden;
   scrollbar-gutter: stable;
   overscroll-behavior: contain;
-  padding: 8px 132px 120px 16px;
+  padding: 8px 132px 320px 16px;
   scroll-snap-type: y proximity;
 }
 .playlist-row {
-  opacity: 0.28;
+  opacity: 0.4;
   padding: 10px 0 12px;
   scroll-snap-align: center;
   transition: opacity 0.25s ease;
@@ -1133,16 +1116,11 @@ img { max-width: 100%; display: block; }
   background: var(--sketch-paper);
   border: 1px solid var(--line);
 }
-.collection .reason-card {
-  position: absolute;
-  left: 16px;
-  right: 146px;
-  bottom: 40px;
-  z-index: 3;
-  margin: 0;
-  max-height: 118px;
-  overflow: auto;
+.reason-inline {
+  margin: 8px 0 0;
+  max-width: 210px;
 }
+.reason-inline img { max-height: 72px; }
 .detail-reason { margin-top: 14px; }
 
 .search-results { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
