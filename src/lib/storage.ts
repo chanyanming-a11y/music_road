@@ -1,7 +1,8 @@
+import { SEED_BOTTLE_NOTES, SEED_RATING_REASONS } from '../data/bottles'
 import { SEED_HANG_IDS, SEED_LA_IDS, SEED_RATINGS, SEED_SHARED_IDS, SONGS } from '../data/catalog'
 import { PASSERSBY } from '../data/crowd'
 import { ROAD_IDS } from '../data/roads'
-import type { AppPersist, PendingListen, Rating, ShareReason, Song } from '../types'
+import type { AppPersist, BottleNote, PendingListen, Rating, RatingReason, ShareReason, Song } from '../types'
 import { safeHttpsUrl, safeSketchDataUrl } from './safeUrl'
 
 const KEY = 'music-road-state-v1'
@@ -30,7 +31,17 @@ export function createInitialState(): AppPersist {
     activeRoadId: null,
     shareRoads: {},
     shareReasons: {},
+    bottleNotes: cloneBottleNotes(SEED_BOTTLE_NOTES),
+    ratingReasons: { ...SEED_RATING_REASONS },
   }
+}
+
+function cloneBottleNotes(source: Record<string, BottleNote[]>): Record<string, BottleNote[]> {
+  const next: Record<string, BottleNote[]> = {}
+  for (const [songId, notes] of Object.entries(source)) {
+    next[songId] = notes.map((item) => ({ ...item }))
+  }
+  return next
 }
 
 function asStringArray(value: unknown, fallback: string[] = []): string[] {
@@ -143,7 +154,61 @@ export function sanitizeState(parsed: unknown): AppPersist {
     activeRoadId: typeof raw.activeRoadId === 'string' && ROAD_IDS.has(raw.activeRoadId) ? raw.activeRoadId : null,
     shareRoads: sanitizeShareRoads(raw.shareRoads),
     shareReasons: sanitizeShareReasons(raw.shareReasons),
+    bottleNotes: sanitizeBottleNotes(raw.bottleNotes, fallback.bottleNotes),
+    ratingReasons: sanitizeRatingReasons(raw.ratingReasons, fallback.ratingReasons),
   }
+}
+
+function asBottleType(value: unknown): BottleNote['type'] | null {
+  return value === 'recommend' || value === 'hang' || value === 'la' ? value : null
+}
+
+function sanitizeBottleNote(value: unknown, index: number): BottleNote | null {
+  if (!value || typeof value !== 'object') return null
+  const raw = value as Partial<BottleNote>
+  const type = asBottleType(raw.type)
+  if (!type) return null
+  const text = typeof raw.text === 'string' ? raw.text.trim().slice(0, 280) : ''
+  const sketchDataUrl = safeSketchDataUrl(raw.sketchDataUrl)
+  if (!text && !sketchDataUrl) return null
+  const author = typeof raw.author === 'string' && raw.author.trim() ? raw.author.trim().slice(0, 40) : '路过的人'
+  const street = typeof raw.street === 'string' && raw.street.trim() ? raw.street.trim().slice(0, 40) : '这条街'
+  const localTime = typeof raw.localTime === 'string' && /^\d{2}:\d{2}$/.test(raw.localTime) ? raw.localTime : '00:00'
+  const id = typeof raw.id === 'string' && raw.id ? raw.id.slice(0, 80) : `note-${index}`
+  return { id, type, author, street, localTime, text, sketchDataUrl }
+}
+
+function sanitizeBottleNotes(value: unknown, fallback: Record<string, BottleNote[]>): Record<string, BottleNote[]> {
+  const next = cloneBottleNotes(fallback)
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return next
+  for (const [songId, notes] of Object.entries(value as Record<string, unknown>)) {
+    if (typeof songId !== 'string' || !songId || !Array.isArray(notes)) continue
+    const clean = notes
+      .map((item, index) => sanitizeBottleNote(item, index))
+      .filter((item): item is BottleNote => Boolean(item))
+      .slice(0, 24)
+    if (clean.length) next[songId] = clean
+  }
+  return next
+}
+
+function sanitizeRatingReasons(value: unknown, fallback: Record<string, RatingReason>): Record<string, RatingReason> {
+  const next: Record<string, RatingReason> = { ...fallback }
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return next
+  for (const [id, reason] of Object.entries(value as Record<string, unknown>)) {
+    if (typeof id !== 'string' || !id || !reason || typeof reason !== 'object') continue
+    const raw = reason as Partial<RatingReason>
+    const text = typeof raw.text === 'string' ? raw.text.trim().slice(0, 280) : ''
+    const sketch = safeSketchDataUrl(raw.sketch)
+    if (!text && !sketch) continue
+    next[id] = {
+      text,
+      sketch,
+      street: typeof raw.street === 'string' && raw.street.trim() ? raw.street.trim().slice(0, 40) : '这条街',
+      localTime: typeof raw.localTime === 'string' && /^\d{2}:\d{2}$/.test(raw.localTime) ? raw.localTime : '00:00',
+    }
+  }
+  return next
 }
 
 function sanitizeShareReasons(value: unknown): Record<string, ShareReason> {

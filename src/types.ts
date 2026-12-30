@@ -36,6 +36,25 @@ export interface ShareReason {
   sketch: string | null
 }
 
+export type BottleNoteType = 'recommend' | 'hang' | 'la'
+
+export interface BottleNote {
+  id: string
+  type: BottleNoteType
+  author: string
+  street: string
+  localTime: string
+  text: string
+  sketchDataUrl: string | null
+}
+
+export interface RatingReason {
+  text: string
+  sketch: string | null
+  street: string
+  localTime: string
+}
+
 export interface AppPersist {
   tickets: number
   pending: PendingListen | null
@@ -54,4 +73,6 @@ export interface AppPersist {
   activeRoadId: string | null
   shareRoads: Record<string, string>
   shareReasons: Record<string, ShareReason>
+  bottleNotes: Record<string, BottleNote[]>
+  ratingReasons: Record<string, RatingReason>
 }

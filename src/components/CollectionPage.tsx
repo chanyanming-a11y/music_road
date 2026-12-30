@@ -7,7 +7,8 @@ import { usePlayer } from '../lib/usePlayer'
 import { themePaper, themeWash } from '../lib/wash'
 import { useApp } from '../state/AppState'
 import { useTheme } from '../state/ThemeState'
-import type { CategoryId, Song } from '../types'
+import type { BottleNote, CategoryId, RatingReason, Song } from '../types'
+import { BottleChain } from './BottleChain'
 
 const CATEGORIES: { id: CategoryId; label: string }[] = [
   { id: 'shared', label: '我推荐的' },
@@ -18,7 +19,7 @@ const CATEGORIES: { id: CategoryId; label: string }[] = [
 const DWELL_MS = 220
 
 export function CollectionPage({ onSearch }: { onSearch: () => void }) {
-  const { listOf, state, setSoundOn, deleteSong, showToast } = useApp()
+  const { listOf, state, setSoundOn, deleteSong, bottleNotesOf } = useApp()
   const { theme } = useTheme()
   const [category, setCategory] = useState<CategoryId>('shared')
   const songs = listOf(category)
@@ -198,11 +199,13 @@ export function CollectionPage({ onSearch }: { onSearch: () => void }) {
                 key={song.id}
                 song={song}
                 active={index === active}
-                rating={state.ratings[song.id]}
+                rating={category === 'shared' ? state.ratings[song.id] : undefined}
                 playing={player.songId === song.id && player.playing}
                 progress={index === active ? progress : 0}
                 roadLabel={roadOf(state.shareRoads[song.id]) ? `${roadOf(state.shareRoads[song.id])?.city} · ${roadOf(state.shareRoads[song.id])?.street}` : null}
                 reason={category === 'shared' ? state.shareReasons[song.id] : undefined}
+                ratingReason={category === 'hang' || category === 'la' ? state.ratingReasons[song.id] : undefined}
+                bottleNotes={bottleNotesOf(song.id)}
                 rowRef={(node) => {
                   rowRefs.current[index] = node
                 }}
@@ -211,9 +214,6 @@ export function CollectionPage({ onSearch }: { onSearch: () => void }) {
                   rowRefs.current[index]?.scrollIntoView({ block: 'center', behavior: 'smooth' })
                 }}
                 onDelete={() => deleteSong(category, song.id)}
-                onLocked={() => {
-                  if (state.ratings[song.id]) showToast('咱不回头')
-                }}
               />
             ))}
           </div>
@@ -245,10 +245,11 @@ function PlaylistRow({
   progress,
   roadLabel,
   reason,
+  ratingReason,
+  bottleNotes,
   rowRef,
   onFocus,
   onDelete,
-  onLocked,
 }: {
   song: Song
   active: boolean
@@ -257,10 +258,11 @@ function PlaylistRow({
   progress: number
   roadLabel: string | null
   reason?: { text: string; sketch: string | null }
+  ratingReason?: RatingReason
+  bottleNotes?: BottleNote[]
   rowRef: (node: HTMLButtonElement | null) => void
   onFocus: () => void
   onDelete: () => void
-  onLocked: () => void
 }) {
   return (
     <article className={`playlist-row ${active ? 'on' : ''} ${playing ? 'is-playing' : ''}`}>
@@ -290,9 +292,20 @@ function PlaylistRow({
           {reason.sketch ? <img src={reason.sketch} alt="手写推荐理由" /> : null}
         </aside>
       ) : null}
+      {active && ratingReason ? (
+        <aside className="reason-card reason-inline rating-reason">
+          <p className="eyebrow">我的评价原因</p>
+          {ratingReason.text ? <p>{ratingReason.text}</p> : null}
+          {ratingReason.sketch ? <img src={ratingReason.sketch} alt="手写评价原因" /> : null}
+          {ratingReason.street ? <p className="reason-meta">{ratingReason.street} · {ratingReason.localTime}</p> : null}
+        </aside>
+      ) : null}
+      {active && bottleNotes && bottleNotes.length > 0 ? (
+        <BottleChain notes={bottleNotes} compact />
+      ) : null}
       <div className="playlist-actions">
         {rating ? (
-          <button className="badge" onClick={onLocked}>{rating === 'hang' ? '夯' : '拉'}</button>
+          <span className="badge">{rating === 'hang' ? '夯' : '拉'}</span>
         ) : null}
         <button className="mini-btn" onClick={onDelete}>删除</button>
       </div>
