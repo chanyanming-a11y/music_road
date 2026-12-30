@@ -35,6 +35,11 @@ export function SongDetail({ person, onBack, onSearch }: SongDetailProps) {
     if (heardEnough) markListened()
   }, [heardEnough, markListened])
 
+  useEffect(() => {
+    if (!song) return
+    void previewPlayer.play(song.id, song.previewUrl)
+  }, [song?.id, song?.previewUrl])
+
   useEffect(() => () => {
     previewPlayer.pause()
   }, [])
@@ -65,15 +70,17 @@ export function SongDetail({ person, onBack, onSearch }: SongDetailProps) {
     )
   }
 
-  const togglePlay = () => {
-    void previewPlayer.toggle(song.id, song.previewUrl)
+  const unlockIfBlocked = () => {
+    void unlockAudio().then(() => {
+      if (player.blocked) void previewPlayer.resumeBlocked()
+    })
   }
 
   const onTitlePointer = () => {
     const now = performance.now()
     if (now - lastTitleTap.current < 340) {
       lastTitleTap.current = 0
-      togglePlay()
+      void previewPlayer.toggle(song.id, song.previewUrl)
       return
     }
     lastTitleTap.current = now
@@ -95,7 +102,7 @@ export function SongDetail({ person, onBack, onSearch }: SongDetailProps) {
   }
 
   return (
-    <section className="detail">
+    <section className="detail" onPointerDown={unlockIfBlocked}>
       <header className="detail-top">
         <button className="text-btn" onClick={onBack}>返回</button>
         <span className="eyebrow">人物歌曲</span>
@@ -128,7 +135,7 @@ export function SongDetail({ person, onBack, onSearch }: SongDetailProps) {
         <strong>{song.title}</strong>
         <span>{song.artist}</span>
       </button>
-      <p className="hint">双击歌名，播放或暂停</p>
+      {player.blocked ? <p className="hint">轻触页面即可开始播放</p> : <p className="hint">进入即播放，听完这一小段再点评。</p>}
 
       <div className="player-panel">
         <div className="play-status">

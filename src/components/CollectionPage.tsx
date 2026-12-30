@@ -15,6 +15,8 @@ const CATEGORIES: { id: CategoryId; label: string }[] = [
   { id: 'la', label: '我点拉的' },
 ]
 
+const DWELL_MS = 220
+
 export function CollectionPage({ onSearch }: { onSearch: () => void }) {
   const { listOf, state, setSoundOn, deleteSong, showToast } = useApp()
   const { theme } = useTheme()
@@ -35,6 +37,8 @@ export function CollectionPage({ onSearch }: { onSearch: () => void }) {
   const bg = current ? themeWash(current.bgColor, theme) : themePaper(theme)
   const artworkUrl = current ? safeHttpsUrl(current.artworkUrl) : null
   const sharedRoad = current ? roadOf(state.shareRoads[current.id]) : null
+  const playingCurrent = Boolean(current && player.songId === current.id && player.playing)
+  const progress = playingCurrent && player.duration > 0 ? Math.min(1, player.current / player.duration) : 0
 
   useEffect(() => {
     setActive(0)
@@ -53,8 +57,19 @@ export function CollectionPage({ onSearch }: { onSearch: () => void }) {
   }, [bg])
 
   useEffect(() => () => {
-    previewPlayer.pause()
+    previewPlayer.stop()
   }, [])
+
+  useEffect(() => {
+    if (!current) {
+      previewPlayer.stop()
+      return
+    }
+    const timer = window.setTimeout(() => {
+      void previewPlayer.play(current.id, current.previewUrl)
+    }, DWELL_MS)
+    return () => window.clearTimeout(timer)
+  }, [current?.id, current?.previewUrl])
 
   useEffect(() => {
     const el = scrollerRef.current
@@ -133,8 +148,14 @@ export function CollectionPage({ onSearch }: { onSearch: () => void }) {
     setTilt(0)
   }
 
+  const unlockIfBlocked = () => {
+    void unlockAudio().then(() => {
+      if (player.blocked) void previewPlayer.resumeBlocked()
+    })
+  }
+
   return (
-    <section className="collection" style={{ backgroundColor: bg }}>
+    <section className="collection" style={{ backgroundColor: bg }} onPointerDown={unlockIfBlocked}>
       <p className="collection-brand">MUSIC ROAD / ARCHIVE</p>
       <div className="category-row">
         {CATEGORIES.map((item) => (
@@ -162,6 +183,8 @@ export function CollectionPage({ onSearch }: { onSearch: () => void }) {
         <button className="text-btn" onClick={onSearch}>搜歌分享</button>
       </div>
 
+      {player.blocked ? <p className="hint dwell-unlock">轻触页面即可开始播放</p> : null}
+
       {songs.length === 0 ? (
         <div className="empty-shelf">
           <p>这一格暂时空着。</p>
@@ -177,6 +200,7 @@ export function CollectionPage({ onSearch }: { onSearch: () => void }) {
                 active={index === active}
                 rating={state.ratings[song.id]}
                 playing={player.songId === song.id && player.playing}
+                progress={index === active ? progress : 0}
                 roadLabel={roadOf(state.shareRoads[song.id]) ? `${roadOf(state.shareRoads[song.id])?.city} · ${roadOf(state.shareRoads[song.id])?.street}` : null}
                 rowRef={(node) => {
                   rowRefs.current[index] = node
@@ -185,7 +209,6 @@ export function CollectionPage({ onSearch }: { onSearch: () => void }) {
                   setActive(index)
                   rowRefs.current[index]?.scrollIntoView({ block: 'center', behavior: 'smooth' })
                 }}
-                onPlay={() => void previewPlayer.toggle(song.id, song.previewUrl)}
                 onDelete={() => deleteSong(category, song.id)}
                 onLocked={() => {
                   if (state.ratings[song.id]) showToast('咱不回头')
@@ -218,10 +241,10 @@ function PlaylistRow({
   active,
   rating,
   playing,
+  progress,
   roadLabel,
   rowRef,
   onFocus,
-  onPlay,
   onDelete,
   onLocked,
 }: {
@@ -229,24 +252,38 @@ function PlaylistRow({
   active: boolean
   rating?: 'hang' | 'la'
   playing: boolean
+  progress: number
   roadLabel: string | null
   rowRef: (node: HTMLButtonElement | null) => void
   onFocus: () => void
-  onPlay: () => void
   onDelete: () => void
   onLocked: () => void
 }) {
   return (
-    <article className={`playlist-row ${active ? 'on' : ''}`}>
+    <article className={`playlist-row ${active ? 'on' : ''} ${playing ? 'is-playing' : ''}`}>
       <button className="playlist-main" ref={rowRef} onClick={onFocus}>
-        <strong>{song.title}</strong>
+        <strong>
+          {active ? <i className={`dwell-dot ${playing ? 'on' : ''}`} aria-hidden="true" /> : null}
+          {song.title}
+        </strong>
         <span>{song.artist}{roadLabel ? ` · ${roadLabel}` : ''}</span>
       </button>
+      {active ? (
+        <div className={`dwell-live ${playing ? 'on' : ''}`} aria-hidden="true">
+          <span className="dwell-eq">
+            <i />
+            <i />
+            <i />
+          </span>
+          <span className="dwell-progress">
+            <b style={{ width: `${progress * 100}%` }} />
+          </span>
+        </div>
+      ) : null}
       <div className="playlist-actions">
         {rating ? (
           <button className="badge" onClick={onLocked}>{rating === 'hang' ? '夯' : '拉'}</button>
         ) : null}
-        <button className="mini-btn" onClick={onPlay}>{playing ? '暂停' : '播放'}</button>
         <button className="mini-btn" onClick={onDelete}>删除</button>
       </div>
     </article>

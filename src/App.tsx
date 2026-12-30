@@ -7,6 +7,7 @@ import { StreetScene } from './components/StreetScene'
 import { ThemeSwitcher } from './components/ThemeSwitcher'
 import { formatCoord, roadOf, type Road } from './data/roads'
 import { previewPlayer } from './lib/player'
+import { unlockAudio } from './lib/sound'
 import { AppProvider, useApp } from './state/AppState'
 import { ThemeProvider } from './state/ThemeState'
 import type { Passerby, TabId } from './types'
@@ -51,6 +52,7 @@ function Shell() {
 
   const leaveRoad = () => {
     previewPlayer.pause()
+    if (state.activeRoadId) setFocusedRoadId(state.activeRoadId)
     setActiveRoad(null)
     setStopped(null)
     setDetailId(null)
@@ -127,6 +129,7 @@ function Shell() {
               className={tab === 'street' ? 'on' : ''}
               onClick={() => {
                 previewPlayer.pause()
+                void unlockAudio()
                 setTab('street')
                 setSearchOpen(false)
               }}
@@ -137,6 +140,7 @@ function Shell() {
               className={tab === 'me' ? 'on' : ''}
               onClick={() => {
                 previewPlayer.pause()
+                void unlockAudio()
                 setTab('me')
                 setDetailId(null)
                 setSearchOpen(false)
@@ -148,7 +152,7 @@ function Shell() {
 
           <main className="stage">
             {tab === 'street' && !detailPerson && !searchOpen && !activeRoad ? (
-              <>
+              <div className="globe-shell">
                 {state.pending ? (
                   <button className="pending-banner globe-pending" onClick={openPending}>
                     还有一首没点评{pendingSong ? `：${pendingSong.title}` : ''}，先选夯或拉。
@@ -159,7 +163,7 @@ function Shell() {
                   onFocus={(road) => setFocusedRoadId(road.id)}
                   onEnter={enterRoad}
                 />
-              </>
+              </div>
             ) : null}
 
             {tab === 'street' && !detailPerson && !searchOpen && activeRoad ? (
@@ -167,7 +171,9 @@ function Shell() {
                 <div className="street-copy">
                   <div className="street-meta">
                     <p className="eyebrow">{activeRoad.city} · {activeRoad.street} {formatCoord(activeRoad)}</p>
-                    <button className="globe-btn" onClick={leaveRoad}>切换地球 / GLOBE</button>
+                    <button className="globe-btn" onClick={leaveRoad} aria-label="退出街区，返回地球">
+                      ← 退出街区 / GLOBE
+                    </button>
                   </div>
                   <h1>每个人都带着一首还没拆的歌。</h1>
                 </div>

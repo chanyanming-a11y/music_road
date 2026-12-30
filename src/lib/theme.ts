@@ -43,7 +43,7 @@ export const CANVAS_THEME: Record<ThemeId, CanvasTheme> = {
     glow: 'rgba(200, 255, 0, 0.08)',
   },
   obsidian: {
-    shadow: 'rgba(0, 240, 181, 0.08)',
+    shadow: 'rgba(0, 240, 181, 0.11)',
     labelBg: 'rgba(22, 22, 28, 0.88)',
     labelFg: '#E8EAEE',
     grid: 'rgba(38, 38, 46, 0.9)',
