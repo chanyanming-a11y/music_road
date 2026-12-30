@@ -132,7 +132,11 @@ function makeWalkers(passersby: Passerby[], width: number, height: number, stopp
   return walkers
 }
 
-function processSheet(img: HTMLImageElement, mode: 'ink' | 'silver') {
+function lerp(a: number, b: number, t: number) {
+  return Math.round(a + (b - a) * t)
+}
+
+function processSheet(img: HTMLImageElement, mode: 'ink' | 'obsidian' | 'halo') {
   const sheet = document.createElement('canvas')
   sheet.width = img.naturalWidth
   sheet.height = img.naturalHeight
@@ -146,28 +150,29 @@ function processSheet(img: HTMLImageElement, mode: 'ink' | 'silver') {
       data[i + 3] = 0
       continue
     }
-    if (mode === 'silver') {
-      const lum = 0.2126 * data[i] + 0.7152 * data[i + 1] + 0.0722 * data[i + 2]
-      if (lum > 200) {
-        data[i] = 168
-        data[i + 1] = 172
-        data[i + 2] = 180
-      } else {
-        data[i] = 236
-        data[i + 1] = 238
-        data[i + 2] = 242
-      }
+    const lum = 0.2126 * data[i] + 0.7152 * data[i + 1] + 0.0722 * data[i + 2]
+    if (mode === 'halo') {
+      data[i] = 168
+      data[i + 1] = 176
+      data[i + 2] = 188
+      data[i + 3] = Math.min(data[i + 3], 210)
+      continue
+    }
+    if (mode === 'obsidian') {
+      const t = Math.max(0, Math.min(1, lum / 255))
+      data[i] = lerp(22, 212, t)
+      data[i + 1] = lerp(25, 218, t)
+      data[i + 2] = lerp(34, 226, t)
+      continue
+    }
+    if (lum > 210) {
+      data[i] = 244
+      data[i + 1] = 244
+      data[i + 2] = 242
     } else {
-      const lum = 0.2126 * data[i] + 0.7152 * data[i + 1] + 0.0722 * data[i + 2]
-      if (lum > 210) {
-        data[i] = 244
-        data[i + 1] = 244
-        data[i + 2] = 242
-      } else {
-        data[i] = 13
-        data[i + 1] = 13
-        data[i + 2] = 13
-      }
+      data[i] = 13
+      data[i + 1] = 13
+      data[i + 2] = 13
     }
   }
   ctx.putImageData(pixels, 0, 0)
@@ -184,7 +189,11 @@ export function StreetScene({ people, stoppedId, onPat }: StreetSceneProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const wrapRef = useRef<HTMLDivElement>(null)
   const walkersRef = useRef<Walker[]>([])
-  const sheetsRef = useRef<{ ink: HTMLCanvasElement | null; silver: HTMLCanvasElement | null }>({ ink: null, silver: null })
+  const sheetsRef = useRef<{ ink: HTMLCanvasElement | null; obsidian: HTMLCanvasElement | null; halo: HTMLCanvasElement | null }>({
+    ink: null,
+    obsidian: null,
+    halo: null,
+  })
   const lastTapRef = useRef<{ id: string; time: number } | null>(null)
   const hoverIdRef = useRef<string | null>(null)
   const focusIdRef = useRef<string | null>(null)
@@ -208,7 +217,8 @@ export function StreetScene({ people, stoppedId, onPat }: StreetSceneProps) {
       if (cancelled) return
       sheetsRef.current = {
         ink: processSheet(img, 'ink'),
-        silver: processSheet(img, 'silver'),
+        obsidian: processSheet(img, 'obsidian'),
+        halo: processSheet(img, 'halo'),
       }
       setReady(true)
     }
@@ -296,9 +306,16 @@ export function StreetScene({ people, stoppedId, onPat }: StreetSceneProps) {
         ctx.moveTo(0, height * 0.28)
         ctx.lineTo(width, height * 0.28)
         ctx.stroke()
+        const floor = ctx.createLinearGradient(0, height * 0.42, 0, height)
+        floor.addColorStop(0, 'transparent')
+        floor.addColorStop(0.55, 'rgba(28, 34, 44, 0.28)')
+        floor.addColorStop(1, 'rgba(22, 28, 36, 0.52)')
+        ctx.fillStyle = floor
+        ctx.fillRect(0, height * 0.42, width, height * 0.58)
       }
 
-      const sheet = themeRef.current === 'obsidian' ? sheetsRef.current.silver : sheetsRef.current.ink
+      const sheet = themeRef.current === 'obsidian' ? sheetsRef.current.obsidian : sheetsRef.current.ink
+      const halo = themeRef.current === 'obsidian' ? sheetsRef.current.halo : null
       const walkers = [...walkersRef.current].sort((a, b) => a.y - b.y || a.scale - b.scale)
       const drawn: { walker: Walker; bob: number }[] = []
 
@@ -325,8 +342,21 @@ export function StreetScene({ people, stoppedId, onPat }: StreetSceneProps) {
 
         if (sheet) {
           const rect = spriteRect(walker.person.sprite)
+          const depth = walker.lane / Math.max(1, LANES.length - 1)
+          if (themeRef.current === 'obsidian') {
+            ctx.globalAlpha = 0.7 + depth * 0.3
+          }
           ctx.translate(walker.x + (walker.dir === -1 ? w : 0), drawY)
           ctx.scale(walker.dir === -1 ? -1 : 1, 1)
+          if (halo) {
+            ctx.save()
+            ctx.globalAlpha = (0.16 + depth * 0.1) * ctx.globalAlpha
+            ctx.drawImage(halo, rect.sx, rect.sy, CELL_W, CELL_H, -1, 0, w, h)
+            ctx.drawImage(halo, rect.sx, rect.sy, CELL_W, CELL_H, 1, 0, w, h)
+            ctx.drawImage(halo, rect.sx, rect.sy, CELL_W, CELL_H, 0, -1, w, h)
+            ctx.drawImage(halo, rect.sx, rect.sy, CELL_W, CELL_H, 0, 1, w, h)
+            ctx.restore()
+          }
           ctx.drawImage(sheet, rect.sx, rect.sy, CELL_W, CELL_H, 0, 0, w, h)
         }
         ctx.restore()

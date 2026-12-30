@@ -7,6 +7,7 @@ export interface PlayerSnapshot {
   current: number
   duration: number
   usingFallback: boolean
+  blocked: boolean
 }
 
 type Listener = (snapshot: PlayerSnapshot) => void
@@ -17,8 +18,10 @@ class PreviewPlayer {
   private listeners = new Set<Listener>()
   private songId: string | null = null
   private usingFallback = false
+  private blocked = false
   private raf = 0
   private playToken = 0
+  private lastUrl = ''
 
   constructor() {
     this.audio.preload = 'auto'
@@ -47,6 +50,7 @@ class PreviewPlayer {
         current: this.fallback.elapsed(),
         duration: 30,
         usingFallback: true,
+        blocked: this.blocked,
       }
     }
     return {
@@ -55,6 +59,7 @@ class PreviewPlayer {
       current: this.audio.currentTime || 0,
       duration: Number.isFinite(this.audio.duration) && this.audio.duration > 0 ? this.audio.duration : 30,
       usingFallback: false,
+      blocked: this.blocked,
     }
   }
 
@@ -69,8 +74,14 @@ class PreviewPlayer {
       const token = this.playToken
       try {
         await this.audio.play()
-      } catch {
+        this.blocked = false
+      } catch (error) {
         if (token !== this.playToken) return
+        if (error instanceof DOMException && error.name === 'NotAllowedError') {
+          this.blocked = true
+          this.emit()
+          return
+        }
         await this.startFallback(token)
         return
       }
@@ -84,16 +95,21 @@ class PreviewPlayer {
 
   async play(songId: string, previewUrl: string) {
     await unlockAudio()
+    const current = this.snapshot()
+    if (current.songId === songId && current.playing && !this.blocked) return
+
     const token = ++this.playToken
     this.stopFallback()
     this.audio.pause()
     this.songId = songId
     this.usingFallback = false
+    this.blocked = false
     const safeUrl = safeHttpsUrl(previewUrl)
     if (!safeUrl) {
       await this.startFallback(token)
       return
     }
+    this.lastUrl = safeUrl
     this.audio.src = safeUrl
     try {
       await this.audio.play()
@@ -102,15 +118,26 @@ class PreviewPlayer {
     } catch (error) {
       if (token !== this.playToken) return
       if (error instanceof DOMException && error.name === 'AbortError') return
+      if (error instanceof DOMException && error.name === 'NotAllowedError') {
+        this.blocked = true
+        this.emit()
+        return
+      }
       await this.startFallback(token)
       return
     }
     this.emit()
   }
 
+  async resumeBlocked() {
+    if (!this.blocked || !this.songId || !this.lastUrl) return
+    await this.play(this.songId, this.lastUrl)
+  }
+
   pause() {
     this.audio.pause()
     this.fallback.stop()
+    this.blocked = false
     this.emit()
   }
 
@@ -121,6 +148,8 @@ class PreviewPlayer {
     this.audio.load()
     this.stopFallback()
     this.songId = null
+    this.lastUrl = ''
+    this.blocked = false
     this.emit()
   }
 
@@ -130,6 +159,7 @@ class PreviewPlayer {
     if (token !== this.playToken) return
     this.audio.pause()
     this.usingFallback = true
+    this.blocked = false
     this.fallback.start()
     this.loop()
     this.emit()
