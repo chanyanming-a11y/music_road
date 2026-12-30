@@ -1,5 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
+import { CANVAS_THEME } from '../lib/theme'
+import { playPat, unlockAudio } from '../lib/sound'
 import { useApp } from '../state/AppState'
+import { useTheme } from '../state/ThemeState'
 import type { Passerby } from '../types'
 
 interface Walker {
@@ -15,6 +18,7 @@ interface Walker {
 }
 
 interface StreetSceneProps {
+  people: Passerby[]
   stoppedId: string | null
   onPat: (person: Passerby) => void
 }
@@ -39,7 +43,7 @@ function makeWalkers(passersby: Passerby[], width: number, height: number, stopp
     const dir: 1 | -1 = index % 2 === 0 ? 1 : -1
     const scale = 0.3 + lane * 0.045
     const slot = Math.floor(index / 3)
-    const x = ((slot + 0.35) / 4) * width + (lane * 28)
+    const x = ((slot + 0.35) / 3) * width + (lane * 22)
     return {
       person,
       x,
@@ -54,20 +58,58 @@ function makeWalkers(passersby: Passerby[], width: number, height: number, stopp
   })
 }
 
-export function StreetScene({ stoppedId, onPat }: StreetSceneProps) {
-  const { passersby } = useApp()
+function processSheet(img: HTMLImageElement, mode: 'ink' | 'silver') {
+  const sheet = document.createElement('canvas')
+  sheet.width = img.naturalWidth
+  sheet.height = img.naturalHeight
+  const ctx = sheet.getContext('2d')
+  if (!ctx) return sheet
+  ctx.drawImage(img, 0, 0)
+  const pixels = ctx.getImageData(0, 0, sheet.width, sheet.height)
+  const data = pixels.data
+  for (let i = 0; i < data.length; i += 4) {
+    if (data[i + 3] < 16) {
+      data[i + 3] = 0
+      continue
+    }
+    if (mode === 'silver') {
+      data[i] = 232
+      data[i + 1] = 234
+      data[i + 2] = 238
+    } else {
+      const lum = 0.2126 * data[i] + 0.7152 * data[i + 1] + 0.0722 * data[i + 2]
+      if (lum > 210) {
+        data[i] = 244
+        data[i + 1] = 244
+        data[i + 2] = 242
+      } else {
+        data[i] = 13
+        data[i + 1] = 13
+        data[i + 2] = 13
+      }
+    }
+  }
+  ctx.putImageData(pixels, 0, 0)
+  return sheet
+}
+
+export function StreetScene({ people, stoppedId, onPat }: StreetSceneProps) {
+  const { state } = useApp()
+  const { theme } = useTheme()
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const wrapRef = useRef<HTMLDivElement>(null)
   const walkersRef = useRef<Walker[]>([])
-  const imageRef = useRef<HTMLCanvasElement | null>(null)
+  const sheetsRef = useRef<{ ink: HTMLCanvasElement | null; silver: HTMLCanvasElement | null }>({ ink: null, silver: null })
   const lastTapRef = useRef<{ id: string; time: number } | null>(null)
   const stoppedRef = useRef(stoppedId)
-  const passersbyRef = useRef(passersby)
+  const peopleRef = useRef(people)
+  const themeRef = useRef(theme)
   const sizeRef = useRef({ width: 0, height: 0 })
   const [ready, setReady] = useState(false)
   const [ripple, setRipple] = useState<{ x: number; y: number } | null>(null)
   stoppedRef.current = stoppedId
-  passersbyRef.current = passersby
+  peopleRef.current = people
+  themeRef.current = theme
 
   useEffect(() => {
     let cancelled = false
@@ -75,23 +117,10 @@ export function StreetScene({ stoppedId, onPat }: StreetSceneProps) {
     img.src = `${import.meta.env.BASE_URL}peeps/all-peeps.png`
     img.onload = () => {
       if (cancelled) return
-      const sheet = document.createElement('canvas')
-      sheet.width = img.naturalWidth
-      sheet.height = img.naturalHeight
-      const ctx = sheet.getContext('2d')
-      if (!ctx) return
-      ctx.drawImage(img, 0, 0)
-      const pixels = ctx.getImageData(0, 0, sheet.width, sheet.height)
-      const data = pixels.data
-      for (let i = 0; i < data.length; i += 4) {
-        if (data[i] > 232 && data[i + 1] > 232 && data[i + 2] > 232) {
-          data[i] = 255
-          data[i + 1] = 248
-          data[i + 2] = 236
-        }
+      sheetsRef.current = {
+        ink: processSheet(img, 'ink'),
+        silver: processSheet(img, 'silver'),
       }
-      ctx.putImageData(pixels, 0, 0)
-      imageRef.current = sheet
       setReady(true)
     }
     return () => {
@@ -105,6 +134,8 @@ export function StreetScene({ stoppedId, onPat }: StreetSceneProps) {
     if (!canvas || !wrap || !ready) return
     const ctx = canvas.getContext('2d')
     if (!ctx) return
+    walkersRef.current = []
+    sizeRef.current = { width: 0, height: 0 }
 
     const resizeCanvas = () => {
       const width = wrap.clientWidth
@@ -118,7 +149,7 @@ export function StreetScene({ stoppedId, onPat }: StreetSceneProps) {
 
       const prev = sizeRef.current
       if (!walkersRef.current.length || prev.width === 0 || prev.height === 0) {
-        walkersRef.current = makeWalkers(passersbyRef.current, width, height, stoppedRef.current)
+        walkersRef.current = makeWalkers(peopleRef.current, width, height, stoppedRef.current)
       } else if (prev.width !== width || prev.height !== height) {
         const lanes = [0.38, 0.62, 0.86]
         walkersRef.current = walkersRef.current.map((walker) => ({
@@ -141,9 +172,43 @@ export function StreetScene({ stoppedId, onPat }: StreetSceneProps) {
       last = now
       const width = wrap.clientWidth
       const height = wrap.clientHeight
+      const palette = CANVAS_THEME[themeRef.current]
       ctx.clearRect(0, 0, width, height)
 
-      const sheet = imageRef.current
+      if (themeRef.current === 'swiss') {
+        ctx.strokeStyle = palette.grid
+        ctx.lineWidth = 1
+        const vanishX = width * 0.5
+        const vanishY = height * 0.18
+        for (let i = 0; i <= 8; i += 1) {
+          const x = (width / 8) * i
+          ctx.beginPath()
+          ctx.moveTo(x, height)
+          ctx.lineTo(vanishX + (x - vanishX) * 0.18, vanishY)
+          ctx.stroke()
+        }
+        for (let i = 1; i <= 7; i += 1) {
+          const t = i / 7
+          const y = vanishY + (height - vanishY) * t * t
+          ctx.beginPath()
+          ctx.moveTo(0, y)
+          ctx.lineTo(width, y)
+          ctx.stroke()
+        }
+      } else if (themeRef.current === 'obsidian') {
+        const glow = ctx.createRadialGradient(width * 0.5, height * 0.22, 10, width * 0.5, height * 0.4, width * 0.7)
+        glow.addColorStop(0, palette.glow)
+        glow.addColorStop(1, 'transparent')
+        ctx.fillStyle = glow
+        ctx.fillRect(0, 0, width, height)
+        ctx.strokeStyle = palette.horizon
+        ctx.beginPath()
+        ctx.moveTo(0, height * 0.28)
+        ctx.lineTo(width, height * 0.28)
+        ctx.stroke()
+      }
+
+      const sheet = themeRef.current === 'obsidian' ? sheetsRef.current.silver : sheetsRef.current.ink
       const walkers = [...walkersRef.current].sort((a, b) => a.lane - b.lane)
       const labelBoxes: { left: number; right: number; y: number }[] = []
       for (const walker of walkers) {
@@ -162,7 +227,7 @@ export function StreetScene({ stoppedId, onPat }: StreetSceneProps) {
         const drawY = walker.y - h + bob
 
         ctx.save()
-        ctx.fillStyle = 'rgba(70, 48, 28, 0.08)'
+        ctx.fillStyle = palette.shadow
         ctx.beginPath()
         ctx.ellipse(walker.x + w / 2, walker.y + 8, w * 0.28, 6, 0, 0, Math.PI * 2)
         ctx.fill()
@@ -175,9 +240,9 @@ export function StreetScene({ stoppedId, onPat }: StreetSceneProps) {
         }
         ctx.restore()
 
-        const live = passersbyRef.current.find((item) => item.id === walker.person.id) ?? walker.person
+        const live = peopleRef.current.find((item) => item.id === walker.person.id) ?? walker.person
         const label = `${live.name}  夯${live.hang}·拉${live.la}`
-        ctx.font = '500 11px "Noto Sans SC", sans-serif'
+        ctx.font = '500 11px "IBM Plex Mono", "Noto Sans SC", sans-serif'
         const labelW = ctx.measureText(label).width
         let labelX = walker.x + w / 2
         labelX = Math.min(Math.max(labelX, labelW / 2 + 6), width - labelW / 2 - 6)
@@ -186,9 +251,9 @@ export function StreetScene({ stoppedId, onPat }: StreetSceneProps) {
         const overlaps = labelBoxes.some((other) => Math.abs(other.y - box.y) < 16 && box.left < other.right + 6 && box.right > other.left - 6)
         if (!overlaps || walker.stopped) {
           labelBoxes.push(box)
-          ctx.fillStyle = 'rgba(243, 234, 219, 0.82)'
+          ctx.fillStyle = palette.labelBg
           ctx.fillRect(box.left - 4, labelY - 12, labelW + 8, 16)
-          ctx.fillStyle = '#3b2d24'
+          ctx.fillStyle = palette.labelFg
           ctx.textAlign = 'center'
           ctx.fillText(label, labelX, labelY)
         }
@@ -201,7 +266,7 @@ export function StreetScene({ stoppedId, onPat }: StreetSceneProps) {
       cancelAnimationFrame(frame)
       observer.disconnect()
     }
-  }, [ready])
+  }, [ready, people])
 
   const hitTest = (clientX: number, clientY: number) => {
     const canvas = canvasRef.current
@@ -237,6 +302,7 @@ export function StreetScene({ stoppedId, onPat }: StreetSceneProps) {
         y: walker.y - h * 0.72,
       })
       window.setTimeout(() => setRipple(null), 700)
+      void unlockAudio().then(() => playPat(state.soundOn))
       onPat(walker.person)
       return
     }
@@ -253,7 +319,12 @@ export function StreetScene({ stoppedId, onPat }: StreetSceneProps) {
           handlePointer(event.clientX, event.clientY)
         }}
       />
-      {ripple ? <span className="pat-ripple" style={{ left: ripple.x, top: ripple.y }} /> : null}
+      {ripple ? (
+        <>
+          <span className="pat-ripple" style={{ left: ripple.x, top: ripple.y }} />
+          <span className="pat-ripple delay" style={{ left: ripple.x, top: ripple.y }} />
+        </>
+      ) : null}
     </div>
   )
 }

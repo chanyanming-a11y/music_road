@@ -1,4 +1,5 @@
 import { PASSERSBY, SEED_HANG_IDS, SEED_LA_IDS, SEED_RATINGS, SEED_SHARED_IDS, SONGS } from '../data/catalog'
+import { ROAD_IDS } from '../data/roads'
 import type { AppPersist, PendingListen, Rating, Song } from '../types'
 import { safeHttpsUrl } from './safeUrl'
 
@@ -25,6 +26,8 @@ export function createInitialState(): AppPersist {
     earnedShareIds: [...SEED_SHARED_IDS],
     onboardingSeen: false,
     soundOn: true,
+    activeRoadId: null,
+    shareRoads: {},
   }
 }
 
@@ -53,7 +56,7 @@ function sanitizeSong(value: unknown): Song | null {
   const artworkUrl = safeHttpsUrl(song.artworkUrl)
   if (!previewUrl || !artworkUrl) return null
   const trackId = typeof song.trackId === 'number' && Number.isFinite(song.trackId) ? song.trackId : 0
-  const bgColor = typeof song.bgColor === 'string' && /^#[0-9a-fA-F]{3,8}$/.test(song.bgColor) ? song.bgColor : '#E7D3B0'
+  const bgColor = typeof song.bgColor === 'string' && /^#[0-9a-fA-F]{3,8}$/.test(song.bgColor) ? song.bgColor : '#C5CDD6'
   return {
     id: song.id,
     trackId,
@@ -135,7 +138,18 @@ export function sanitizeState(parsed: unknown): AppPersist {
     ),
     onboardingSeen: Boolean(raw.onboardingSeen),
     soundOn: raw.soundOn !== false,
+    activeRoadId: typeof raw.activeRoadId === 'string' && ROAD_IDS.has(raw.activeRoadId) ? raw.activeRoadId : null,
+    shareRoads: sanitizeShareRoads(raw.shareRoads),
   }
+}
+
+function sanitizeShareRoads(value: unknown): Record<string, string> {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return {}
+  const next: Record<string, string> = {}
+  for (const [id, roadId] of Object.entries(value as Record<string, unknown>)) {
+    if (typeof id === 'string' && id && typeof roadId === 'string' && ROAD_IDS.has(roadId)) next[id] = roadId
+  }
+  return next
 }
 
 export function loadState(): AppPersist {

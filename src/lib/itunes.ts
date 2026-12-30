@@ -11,7 +11,7 @@ interface ItunesTrack {
   artworkUrl100?: string
 }
 
-const PALETTE = ['#E7D3B0', '#D9C4A5', '#E4C7B2', '#D7B8A4', '#C9B7A0', '#E2CDB4', '#D4C1A8']
+const PALETTE = ['#C5CDD6', '#B7C2B8', '#C9C3B4', '#B9C4CE', '#C2B8C4', '#BFC8BE', '#C8C2B6']
 const SEARCH_TIMEOUT_MS = 8000
 
 export function artworkLarge(url: string) {

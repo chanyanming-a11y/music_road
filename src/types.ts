@@ -22,6 +22,7 @@ export interface Passerby {
   songId: string
   hang: number
   la: number
+  roadId: string
 }
 
 export interface PendingListen {
@@ -45,4 +46,6 @@ export interface AppPersist {
   earnedShareIds: string[]
   onboardingSeen: boolean
   soundOn: boolean
+  activeRoadId: string | null
+  shareRoads: Record<string, string>
 }
