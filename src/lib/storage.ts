@@ -1,4 +1,5 @@
-import { PASSERSBY, SEED_HANG_IDS, SEED_LA_IDS, SEED_RATINGS, SEED_SHARED_IDS, SONGS } from '../data/catalog'
+import { SEED_HANG_IDS, SEED_LA_IDS, SEED_RATINGS, SEED_SHARED_IDS, SONGS } from '../data/catalog'
+import { PASSERSBY } from '../data/crowd'
 import { ROAD_IDS } from '../data/roads'
 import type { AppPersist, PendingListen, Rating, Song } from '../types'
 import { safeHttpsUrl } from './safeUrl'

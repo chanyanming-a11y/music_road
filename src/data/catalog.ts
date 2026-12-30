@@ -452,7 +452,7 @@ export const SONGS: Song[] = [
   }
 ]
 
-export const PASSERSBY: Passerby[] = [
+export const CORE_PASSERSBY: Passerby[] = [
   { id: 'p-xiaoman', name: '小满', note: '城市灯一亮，我就想放这首。', greeting: '嗨，要不要听一段城市夜色？', sprite: 16, songId: 't-1541673399', hang: 41, la: 6, roadId: 'tokyo-shimokita' },
   { id: 'p-nanfeng', name: '南风', note: '夏天傍晚，车窗摇下一半。', greeting: '嗨，这首有点甜，听听看？', sprite: 45, songId: 't-1753222327', hang: 24, la: 2, roadId: 'tokyo-shimokita' },
   { id: 'p-aoi', name: 'Aoi', note: '下北泽的巷子适合把音量开小。', greeting: 'Hi! 这首你听过吗？', sprite: 27, songId: 't-1505498792', hang: 36, la: 4, roadId: 'tokyo-shimokita' },
