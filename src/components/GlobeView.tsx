@@ -28,7 +28,7 @@ interface LabelBox {
 }
 
 const MIN_ZOOM = 1
-const MAX_ZOOM = 4.5
+const MAX_ZOOM = 5
 const LABEL_ZOOM = 1.5
 const DOUBLE_TAP_MS = 360
 
@@ -130,7 +130,7 @@ export function GlobeView({ focusedId, onFocus, onEnter }: GlobeViewProps) {
     velX.current = 0
     idleAt.current = performance.now() + 1800
     if (easeZoom) {
-      targetZoom.current = clamp(Math.max(targetZoom.current, 1.85), MIN_ZOOM, MAX_ZOOM)
+      targetZoom.current = clamp(Math.max(targetZoom.current, 2.8), MIN_ZOOM, MAX_ZOOM)
       syncZoomUi(targetZoom.current)
     }
     setFocused(road)
@@ -340,25 +340,43 @@ export function GlobeView({ focusedId, onFocus, onEnter }: GlobeViewProps) {
         const boxes: LabelBox[] = []
         ctx.font = '500 10px "IBM Plex Mono", "Noto Sans SC", sans-serif'
         ctx.textBaseline = 'middle'
+        const slots = [
+          { dx: 11, dy: -8 },
+          { dx: -11, dy: -8 },
+          { dx: 11, dy: 12 },
+          { dx: -11, dy: 12 },
+          { dx: 0, dy: -22 },
+          { dx: 0, dy: 16 },
+          { dx: 18, dy: -22 },
+          { dx: -18, dy: 16 },
+        ]
         for (const item of labeled) {
           const text = `${item.road.city} · ${item.road.street}`
           const textW = ctx.measureText(text).width
-          const preferRight = item.x < width * 0.62
-          let left = preferRight ? item.x + 10 : item.x - 10 - textW - 8
-          left = clamp(left, 6, width - textW - 14)
-          const top = clamp(item.y - 8, 6, height - 18)
-          const box: LabelBox = { left, right: left + textW + 8, top, bottom: top + 16 }
-          if (boxes.some((other) => boxesOverlap(box, other, 4))) continue
-          boxes.push(box)
+          const boxW = textW + 8
+          const boxH = 16
+          let placed: LabelBox | null = null
+          for (const slot of slots) {
+            let left = slot.dx >= 0 ? item.x + slot.dx : item.x + slot.dx - boxW
+            if (slot.dx === 0) left = item.x - boxW / 2
+            left = clamp(left, 6, width - boxW - 6)
+            const top = clamp(item.y + slot.dy, 6, height - boxH - 6)
+            const box: LabelBox = { left, right: left + boxW, top, bottom: top + boxH }
+            if (boxes.some((other) => boxesOverlap(box, other, 3))) continue
+            placed = box
+            break
+          }
+          if (!placed) continue
+          boxes.push(placed)
           ctx.fillStyle = palette.ocean
-          ctx.globalAlpha = 0.88
-          ctx.fillRect(box.left, box.top, box.right - box.left, box.bottom - box.top)
+          ctx.globalAlpha = 0.9
+          ctx.fillRect(placed.left, placed.top, placed.right - placed.left, placed.bottom - placed.top)
           ctx.globalAlpha = 1
           ctx.strokeStyle = item.active ? palette.beacon : palette.rim
           ctx.lineWidth = 1
-          ctx.strokeRect(box.left + 0.5, box.top + 0.5, box.right - box.left - 1, box.bottom - box.top - 1)
+          ctx.strokeRect(placed.left + 0.5, placed.top + 0.5, placed.right - placed.left - 1, placed.bottom - placed.top - 1)
           ctx.fillStyle = palette.label
-          ctx.fillText(text, box.left + 4, box.top + 8)
+          ctx.fillText(text, placed.left + 4, placed.top + 8)
         }
       }
 
@@ -378,7 +396,7 @@ export function GlobeView({ focusedId, onFocus, onEnter }: GlobeViewProps) {
     const rect = canvas.getBoundingClientRect()
     const x = clientX - rect.left
     const y = clientY - rect.top
-    const radius = zoom.current >= LABEL_ZOOM ? 22 : 26
+    const radius = zoom.current >= 2.4 ? 16 : zoom.current >= LABEL_ZOOM ? 20 : 26
     return hitsRef.current
       .filter((hit) => hit.visible)
       .map((hit) => ({ hit, dist: Math.hypot(hit.x - x, hit.y - y) }))
@@ -502,11 +520,11 @@ export function GlobeView({ focusedId, onFocus, onEnter }: GlobeViewProps) {
           onPointerCancel={endPointer}
         />
         <div className="globe-zoom" role="group" aria-label="地球缩放">
-          <button type="button" aria-label="放大" onClick={() => bumpZoom(0.45)}>+</button>
+          <button type="button" aria-label="放大" onClick={() => bumpZoom(0.5)}>+</button>
           <button type="button" className="zoom-reset" aria-label="重置缩放" onClick={resetZoom}>
             {Math.abs(zoomUi - 1) < 0.05 ? '1×' : `${zoomUi.toFixed(1)}×`}
           </button>
-          <button type="button" aria-label="缩小" onClick={() => bumpZoom(-0.45)}>−</button>
+          <button type="button" aria-label="缩小" onClick={() => bumpZoom(-0.5)}>−</button>
         </div>
       </div>
       <div className="road-strip" role="listbox" aria-label="全球街区">
