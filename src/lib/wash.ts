@@ -62,20 +62,33 @@ function hslToHex(h: number, s: number, l: number) {
   return `#${toHex(r)}${toHex(g)}${toHex(b)}`
 }
 
+function towardHue(from: number, target: number, amount: number) {
+  const delta = ((target - from + 540) % 360) - 180
+  return (from + delta * amount + 360) % 360
+}
+
 export function themeWash(hex: string, theme: ThemeId): string {
   const rgb = parseHex(hex) ?? { r: 180, g: 180, b: 176 }
   const { h, s, l } = rgbToHsl(rgb.r, rgb.g, rgb.b)
   if (theme === 'swiss') {
-    return hslToHex(h, clamp(s * 0.28, 6, 22), clamp(88 + (l - 50) * 0.04, 86, 93))
+    return hslToHex(h, clamp(s * 0.18, 4, 14), clamp(89 + (l - 50) * 0.03, 87, 93))
   }
   if (theme === 'obsidian') {
-    return hslToHex(h, clamp(s * 0.35, 8, 24), clamp(9 + (l - 50) * 0.03, 8, 14))
+    return hslToHex(towardHue(h, 168, 0.35), clamp(s * 0.22, 6, 16), clamp(9 + (l - 50) * 0.02, 8, 13))
   }
-  return hslToHex(h, clamp(s * 0.08, 2, 8), clamp(91 + (l - 50) * 0.03, 89, 95))
+  if (theme === 'afternoon') {
+    return hslToHex(towardHue(h, 210, 0.55), clamp(s * 0.1, 3, 10), clamp(87 + (l - 50) * 0.025, 85, 91))
+  }
+  if (theme === 'dusk') {
+    return hslToHex(towardHue(h, 224, 0.62), clamp(s * 0.2, 8, 16), clamp(12 + (l - 50) * 0.02, 10, 15))
+  }
+  return hslToHex(h, clamp(s * 0.06, 1, 6), clamp(92 + (l - 50) * 0.02, 90, 95))
 }
 
 export function themePaper(theme: ThemeId) {
   if (theme === 'obsidian') return '#0B0B0D'
   if (theme === 'mono') return '#FAFAFA'
+  if (theme === 'afternoon') return '#ECEEEB'
+  if (theme === 'dusk') return '#121826'
   return '#F4F4F2'
 }

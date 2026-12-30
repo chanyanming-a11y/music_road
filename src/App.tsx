@@ -1,25 +1,31 @@
 import { useMemo, useState } from 'react'
 import { CollectionPage } from './components/CollectionPage'
 import { GlobeView } from './components/GlobeView'
+import { LocalClock } from './components/LocalClock'
 import { SongDetail } from './components/SongDetail'
 import { SongSearch } from './components/SongSearch'
 import { StreetScene } from './components/StreetScene'
-import { ThemeSwitcher } from './components/ThemeSwitcher'
-import { formatCoord, roadOf, type Road } from './data/roads'
+import { formatCoord, roadOf, ROADS, type Road } from './data/roads'
 import { previewPlayer } from './lib/player'
 import { unlockAudio } from './lib/sound'
 import { AppProvider, useApp } from './state/AppState'
-import { ThemeProvider } from './state/ThemeState'
+import { ThemeProvider, useTheme } from './state/ThemeState'
 import type { Passerby, TabId } from './types'
 
-function Shell() {
+function Shell({
+  focusedRoadId,
+  onFocusedRoadId,
+}: {
+  focusedRoadId: string | null
+  onFocusedRoadId: (id: string | null) => void
+}) {
   const { state, passersby, songOf, toast, dismissOnboarding, unlockPasserby, setActiveRoad } = useApp()
+  const { clock } = useTheme()
   const [tab, setTab] = useState<TabId>('street')
   const [stopped, setStopped] = useState<Passerby | null>(null)
   const [detailId, setDetailId] = useState<string | null>(null)
   const [searchOpen, setSearchOpen] = useState(false)
   const [gate, setGate] = useState<'pending' | 'no-ticket' | null>(null)
-  const [focusedRoadId, setFocusedRoadId] = useState<string | null>(state.activeRoadId)
 
   const activeRoad = roadOf(state.activeRoadId)
   const streetPeople = useMemo(
@@ -42,7 +48,7 @@ function Shell() {
   const enterRoad = (road: Road) => {
     previewPlayer.pause()
     setActiveRoad(road.id)
-    setFocusedRoadId(road.id)
+    onFocusedRoadId(road.id)
     setStopped(null)
     setDetailId(null)
     setGate(null)
@@ -52,7 +58,7 @@ function Shell() {
 
   const leaveRoad = () => {
     previewPlayer.pause()
-    if (state.activeRoadId) setFocusedRoadId(state.activeRoadId)
+    if (state.activeRoadId) onFocusedRoadId(state.activeRoadId)
     setActiveRoad(null)
     setStopped(null)
     setDetailId(null)
@@ -87,7 +93,7 @@ function Shell() {
   const openPending = () => {
     if (!pendingPerson) return
     setActiveRoad(pendingPerson.roadId)
-    setFocusedRoadId(pendingPerson.roadId)
+    onFocusedRoadId(pendingPerson.roadId)
     setDetailId(pendingPerson.id)
     setStopped(null)
     setTab('street')
@@ -98,7 +104,7 @@ function Shell() {
       <div className="device-bezel">
         <div className="app-frame">
           <div className="status-bar" aria-hidden="true">
-            <span>9:41</span>
+            <span>{clock.hhmm}</span>
             <span className="status-notch" />
             <span className="status-icons">
               <i />
@@ -116,7 +122,7 @@ function Shell() {
               </div>
             </div>
             <div className="topbar-tools">
-              <ThemeSwitcher />
+              <LocalClock />
               <div className="ticket" title="点评券">
                 <span>券</span>
                 <strong>{String(state.tickets).padStart(2, '0')}</strong>
@@ -160,7 +166,7 @@ function Shell() {
                 ) : null}
                 <GlobeView
                   focusedId={focusedRoadId}
-                  onFocus={(road) => setFocusedRoadId(road.id)}
+                  onFocus={(road) => onFocusedRoadId(road.id)}
                   onEnter={enterRoad}
                 />
               </div>
@@ -199,14 +205,14 @@ function Shell() {
                       <p className="gate">你还有一首听过但没点评的歌。先回去选夯或拉，再拆下一张。</p>
                     ) : null}
                     {gate === 'no-ticket' ? (
-                      <p className="gate">点评券用完了。去搜一首歌并分享，就能再得到一张。</p>
+                      <p className="gate">听歌券用完了。去推荐一首歌，就能再得到一张。</p>
                     ) : null}
                     <div className="greet-actions">
                       <button className="solid-btn" onClick={openListen}>
                         {state.ratings[liveStopped.songId] || state.pending?.songId === liveStopped.songId ? '继续听这首' : '花 1 张点评券听听'}
                       </button>
                       {gate === 'no-ticket' || state.tickets === 0 ? (
-                        <button className="ghost-btn" onClick={openSearch}>去搜歌分享</button>
+                        <button className="ghost-btn" onClick={openSearch}>去推荐歌曲</button>
                       ) : null}
                       {gate === 'pending' ? (
                         <button className="ghost-btn" onClick={openPending}>
@@ -243,12 +249,25 @@ function Shell() {
   )
 }
 
+function AtmosphereShell() {
+  const { state } = useApp()
+  const [focusedRoadId, setFocusedRoadId] = useState<string | null>(state.activeRoadId ?? ROADS[0].id)
+  const atmosphereRoadId = state.activeRoadId ?? focusedRoadId ?? ROADS[0].id
+
+  return (
+    <ThemeProvider roadId={atmosphereRoadId}>
+      <Shell
+        focusedRoadId={focusedRoadId}
+        onFocusedRoadId={setFocusedRoadId}
+      />
+    </ThemeProvider>
+  )
+}
+
 export default function App() {
   return (
-    <ThemeProvider>
-      <AppProvider>
-        <Shell />
-      </AppProvider>
-    </ThemeProvider>
+    <AppProvider>
+      <AtmosphereShell />
+    </AppProvider>
   )
 }

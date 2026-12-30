@@ -10,7 +10,7 @@ import { useTheme } from '../state/ThemeState'
 import type { CategoryId, Song } from '../types'
 
 const CATEGORIES: { id: CategoryId; label: string }[] = [
-  { id: 'shared', label: '我分享的' },
+  { id: 'shared', label: '我推荐的' },
   { id: 'hang', label: '我点夯的' },
   { id: 'la', label: '我点拉的' },
 ]
@@ -37,6 +37,7 @@ export function CollectionPage({ onSearch }: { onSearch: () => void }) {
   const bg = current ? themeWash(current.bgColor, theme) : themePaper(theme)
   const artworkUrl = current ? safeHttpsUrl(current.artworkUrl) : null
   const sharedRoad = current ? roadOf(state.shareRoads[current.id]) : null
+  const sharedReason = current && category === 'shared' ? state.shareReasons[current.id] : undefined
   const playingCurrent = Boolean(current && player.songId === current.id && player.playing)
   const progress = playingCurrent && player.duration > 0 ? Math.min(1, player.current / player.duration) : 0
 
@@ -180,7 +181,7 @@ export function CollectionPage({ onSearch }: { onSearch: () => void }) {
         >
           {state.soundOn ? '滴答声开' : '滴答声关'}
         </button>
-        <button className="text-btn" onClick={onSearch}>搜歌分享</button>
+        <button className="text-btn" onClick={onSearch}>我要推荐</button>
       </div>
 
       {player.blocked ? <p className="hint dwell-unlock">轻触页面即可开始播放</p> : null}
@@ -188,7 +189,7 @@ export function CollectionPage({ onSearch }: { onSearch: () => void }) {
       {songs.length === 0 ? (
         <div className="empty-shelf">
           <p>这一格暂时空着。</p>
-          <button className="solid-btn" onClick={onSearch}>去搜一首歌</button>
+          <button className="solid-btn" onClick={onSearch}>去推荐一首歌</button>
         </div>
       ) : (
         <div className="playlist-stage" ref={stageRef}>
@@ -230,6 +231,13 @@ export function CollectionPage({ onSearch }: { onSearch: () => void }) {
             </div>
           ) : null}
           {sharedRoad ? <p className="share-road-tag">{sharedRoad.city} · {sharedRoad.street}</p> : null}
+          {sharedReason ? (
+            <aside className="reason-card">
+              <p className="eyebrow">推荐理由</p>
+              {sharedReason.text ? <p>{sharedReason.text}</p> : null}
+              {sharedReason.sketch ? <img src={sharedReason.sketch} alt="手写推荐理由" /> : null}
+            </aside>
+          ) : null}
         </div>
       )}
     </section>

@@ -31,6 +31,11 @@ export interface PendingListen {
   listened: boolean
 }
 
+export interface ShareReason {
+  text: string
+  sketch: string | null
+}
+
 export interface AppPersist {
   tickets: number
   pending: PendingListen | null
@@ -48,4 +53,5 @@ export interface AppPersist {
   soundOn: boolean
   activeRoadId: string | null
   shareRoads: Record<string, string>
+  shareReasons: Record<string, ShareReason>
 }

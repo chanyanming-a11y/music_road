@@ -1,6 +1,6 @@
 # Music Road
 
-移动优先的开放音乐推荐与分享社区。先在可旋转的地球上点亮一条音乐街，再走进该街的人群；路人各自带着一首歌，拍一拍就能打招呼。听完必须点评「夯」或「拉」，再用搜歌分享换一张点评券。界面提供 Swiss / Obsidian / Mono 三套可切换视觉模式。
+移动优先的开放音乐推荐与分享社区。先在可旋转的地球上点亮一条音乐街，再走进该街的人群；路人各自带着一首歌，拍一拍就能打招呼。听完必须点评「夯」或「拉」，再用「我要推荐」写下理由换一张听歌券。界面按所选街道的当地时间自动切换五段视觉：清晨 Swiss Industrial、中午 Silver Film Mono、下午 Concrete Sun、傍晚 Blue Hour、夜晚 Obsidian Radio，不支持手动切换。
 
 线上地址：https://chanyanming-a11y.github.io/music_road/
 

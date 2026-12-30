@@ -2,9 +2,12 @@ import { useEffect, useMemo, useRef, useState, type PointerEvent } from 'react'
 import { formatCoord, ROADS, type Road } from '../data/roads'
 import { buildLandDots } from '../lib/land'
 import { playTick, unlockAudio } from '../lib/sound'
-import { GLOBE_THEME } from '../lib/theme'
+import { formatRoadClock } from '../lib/localTime'
+import { GLOBE_THEME, mixGlobeTheme, type ThemeId } from '../lib/theme'
 import { useApp } from '../state/AppState'
 import { useTheme } from '../state/ThemeState'
+
+const THEME_FADE_MS = 480
 
 interface GlobeViewProps {
   focusedId: string | null
@@ -79,7 +82,7 @@ function boxesOverlap(a: LabelBox, b: LabelBox, pad = 3) {
 }
 
 export function GlobeView({ focusedId, onFocus, onEnter }: GlobeViewProps) {
-  const { theme } = useTheme()
+  const { theme, clocks } = useTheme()
   const { state } = useApp()
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const wrapRef = useRef<HTMLDivElement>(null)
@@ -100,6 +103,9 @@ export function GlobeView({ focusedId, onFocus, onEnter }: GlobeViewProps) {
   const hitsRef = useRef<BeaconHit[]>([])
   const focusedRef = useRef(focusedId)
   const themeRef = useRef(theme)
+  const fadeFromRef = useRef<ThemeId>(theme)
+  const fadeAtRef = useRef(0)
+  const clocksRef = useRef(clocks)
   const soundRef = useRef(state.soundOn)
   const onFocusRef = useRef(onFocus)
   const onEnterRef = useRef(onEnter)
@@ -112,7 +118,12 @@ export function GlobeView({ focusedId, onFocus, onEnter }: GlobeViewProps) {
   const [focused, setFocused] = useState<Road | null>(() => ROADS.find((road) => road.id === focusedId) ?? ROADS[0])
   const [zoomUi, setZoomUi] = useState(1)
   focusedRef.current = focusedId
-  themeRef.current = theme
+  if (themeRef.current !== theme) {
+    fadeFromRef.current = themeRef.current
+    fadeAtRef.current = performance.now()
+    themeRef.current = theme
+  }
+  clocksRef.current = clocks
   soundRef.current = state.soundOn
   onFocusRef.current = onFocus
   onEnterRef.current = onEnter
@@ -209,7 +220,8 @@ export function GlobeView({ focusedId, onFocus, onEnter }: GlobeViewProps) {
       last = now
       const width = wrap.clientWidth
       const height = wrap.clientHeight
-      const palette = GLOBE_THEME[themeRef.current]
+      const fadeT = Math.min(1, (now - fadeAtRef.current) / THEME_FADE_MS)
+      const palette = mixGlobeTheme(GLOBE_THEME[fadeFromRef.current], GLOBE_THEME[themeRef.current], fadeT)
       const cx = width / 2
       const cy = height / 2 + 2
       const baseRadius = Math.min(width, height) * 0.4
@@ -246,12 +258,23 @@ export function GlobeView({ focusedId, onFocus, onEnter }: GlobeViewProps) {
       }
 
       ctx.clearRect(0, 0, width, height)
+      if (themeRef.current === 'dusk') {
+        const rimGlow = ctx.createRadialGradient(cx, cy, radius * 0.82, cx, cy, radius * 1.18)
+        rimGlow.addColorStop(0, 'transparent')
+        rimGlow.addColorStop(0.72, 'rgba(103, 232, 249, 0.08)')
+        rimGlow.addColorStop(0.9, 'rgba(129, 140, 248, 0.22)')
+        rimGlow.addColorStop(1, 'transparent')
+        ctx.fillStyle = rimGlow
+        ctx.beginPath()
+        ctx.arc(cx, cy, radius * 1.18, 0, Math.PI * 2)
+        ctx.fill()
+      }
       ctx.beginPath()
       ctx.arc(cx, cy, radius, 0, Math.PI * 2)
       ctx.fillStyle = palette.ocean
       ctx.fill()
       ctx.strokeStyle = palette.rim
-      ctx.lineWidth = 1
+      ctx.lineWidth = themeRef.current === 'dusk' ? 1.6 : 1
       ctx.stroke()
 
       ctx.save()
@@ -351,7 +374,8 @@ export function GlobeView({ focusedId, onFocus, onEnter }: GlobeViewProps) {
           { dx: -18, dy: 16 },
         ]
         for (const item of labeled) {
-          const text = `${item.road.city} · ${item.road.street}`
+          const live = clocksRef.current[item.road.id]
+          const text = live ? `${item.road.city} · ${live.hhmm} ${live.periodLabel}` : `${item.road.city} · ${item.road.street}`
           const textW = ctx.measureText(text).width
           const boxW = textW + 8
           const boxH = 16
@@ -536,12 +560,13 @@ export function GlobeView({ focusedId, onFocus, onEnter }: GlobeViewProps) {
           >
             <strong>{road.city}</strong>
             <span>{road.street}</span>
+            <em>{clocks[road.id] ? `${clocks[road.id].hhmm} ${clocks[road.id].periodLabel}` : ''}</em>
           </button>
         ))}
       </div>
       {focused ? (
         <aside className="road-callout">
-          <p className="eyebrow">{focused.city} · {focused.street} {formatCoord(focused)}</p>
+          <p className="eyebrow">{formatRoadClock(focused.city, clocks[focused.id])} · {focused.street} {formatCoord(focused)}</p>
           <h2>{focused.vibe}</h2>
           <p className="note">分享 {focused.sharers} · 在听 {focused.listeners}</p>
           <button className="solid-btn" onClick={() => onEnter(focused)}>进入街区 / ENTER ROAD</button>
