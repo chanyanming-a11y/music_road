@@ -1,17 +1,13 @@
-export type ThemeId = 'swiss' | 'obsidian' | 'mono'
+export type ThemeId = 'swiss' | 'obsidian' | 'mono' | 'afternoon' | 'dusk'
 
 export const THEME_KEY = 'music-road-theme'
-
-export const THEMES: { id: ThemeId; code: 'A' | 'B' | 'C'; label: string; title: string }[] = [
-  { id: 'swiss', code: 'A', label: 'SWISS', title: 'Swiss Industrial' },
-  { id: 'obsidian', code: 'B', label: 'RADIO', title: 'Obsidian Radio' },
-  { id: 'mono', code: 'C', label: 'MONO', title: 'Silver Film Mono' },
-]
 
 export const THEME_COLOR: Record<ThemeId, string> = {
   swiss: '#F4F4F2',
   obsidian: '#0B0B0D',
   mono: '#FAFAFA',
+  afternoon: '#ECEEEB',
+  dusk: '#121826',
 }
 
 export interface CanvasTheme {
@@ -58,6 +54,22 @@ export const CANVAS_THEME: Record<ThemeId, CanvasTheme> = {
     horizon: 'rgba(17, 17, 17, 0.16)',
     glow: 'rgba(234, 236, 239, 0.4)',
   },
+  afternoon: {
+    shadow: 'rgba(17, 20, 24, 0.18)',
+    labelBg: 'rgba(236, 238, 235, 0.94)',
+    labelFg: '#111418',
+    grid: 'rgba(203, 208, 214, 0.95)',
+    horizon: 'rgba(29, 78, 216, 0.22)',
+    glow: 'rgba(37, 99, 235, 0.1)',
+  },
+  dusk: {
+    shadow: 'rgba(103, 232, 249, 0.1)',
+    labelBg: 'rgba(26, 34, 54, 0.9)',
+    labelFg: '#E5EAF5',
+    grid: 'rgba(42, 53, 80, 0.92)',
+    horizon: 'rgba(103, 232, 249, 0.38)',
+    glow: 'rgba(129, 140, 248, 0.18)',
+  },
 }
 
 export const GLOBE_THEME: Record<ThemeId, GlobeTheme> = {
@@ -88,24 +100,37 @@ export const GLOBE_THEME: Record<ThemeId, GlobeTheme> = {
     beaconAlt: '#6E7178',
     label: '#111111',
   },
+  afternoon: {
+    ocean: '#ECEEEB',
+    land: '#2C4E6A',
+    grid: 'rgba(89, 97, 107, 0.3)',
+    rim: '#111418',
+    beacon: '#1D4ED8',
+    beaconAlt: '#2563EB',
+    label: '#111418',
+  },
+  dusk: {
+    ocean: '#121826',
+    land: '#C5D0E6',
+    grid: 'rgba(136, 150, 179, 0.34)',
+    rim: '#67E8F9',
+    beacon: '#67E8F9',
+    beaconAlt: '#818CF8',
+    label: '#E5EAF5',
+  },
 }
 
 export function isThemeId(value: unknown): value is ThemeId {
-  return value === 'swiss' || value === 'obsidian' || value === 'mono'
+  return value === 'swiss' || value === 'obsidian' || value === 'mono' || value === 'afternoon' || value === 'dusk'
 }
 
-export function loadTheme(): ThemeId {
-  try {
-    const raw = localStorage.getItem(THEME_KEY)
-    return isThemeId(raw) ? raw : 'swiss'
-  } catch {
-    return 'swiss'
-  }
+export function isDarkTheme(theme: ThemeId) {
+  return theme === 'obsidian' || theme === 'dusk'
 }
 
-export function saveTheme(theme: ThemeId) {
+export function clearStoredTheme() {
   try {
-    localStorage.setItem(THEME_KEY, theme)
+    localStorage.removeItem(THEME_KEY)
   } catch {
     // Private-mode failures should not crash the app.
   }
@@ -114,7 +139,68 @@ export function saveTheme(theme: ThemeId) {
 export function applyTheme(theme: ThemeId) {
   const root = document.documentElement
   root.dataset.theme = theme
-  root.style.colorScheme = theme === 'obsidian' ? 'dark' : 'light'
+  root.style.colorScheme = isDarkTheme(theme) ? 'dark' : 'light'
   const meta = document.querySelector('meta[name="theme-color"]')
   if (meta) meta.setAttribute('content', THEME_COLOR[theme])
+}
+
+function clampByte(value: number) {
+  return Math.max(0, Math.min(255, Math.round(value)))
+}
+
+function parseColor(input: string): [number, number, number, number] {
+  const hex = input.trim()
+  if (hex.startsWith('#')) {
+    const raw = hex.slice(1)
+    const full = raw.length === 3 ? raw.split('').map((ch) => ch + ch).join('') : raw
+    return [
+      Number.parseInt(full.slice(0, 2), 16),
+      Number.parseInt(full.slice(2, 4), 16),
+      Number.parseInt(full.slice(4, 6), 16),
+      1,
+    ]
+  }
+  const match = hex.match(/rgba?\(([^)]+)\)/)
+  if (!match) return [0, 0, 0, 1]
+  const parts = match[1].split(',').map((part) => Number(part.trim()))
+  return [parts[0] ?? 0, parts[1] ?? 0, parts[2] ?? 0, parts[3] ?? 1]
+}
+
+export function mixColor(from: string, to: string, t: number) {
+  const a = parseColor(from)
+  const b = parseColor(to)
+  const mix = (index: number) => a[index] + (b[index] - a[index]) * t
+  const alpha = mix(3)
+  if (alpha >= 0.999 && a[3] >= 0.999 && b[3] >= 0.999) {
+    const hex = (index: number) => clampByte(mix(index)).toString(16).padStart(2, '0')
+    return `#${hex(0)}${hex(1)}${hex(2)}`
+  }
+  return `rgba(${clampByte(mix(0))}, ${clampByte(mix(1))}, ${clampByte(mix(2))}, ${alpha.toFixed(3)})`
+}
+
+export function mixCanvasTheme(from: CanvasTheme, to: CanvasTheme, t: number): CanvasTheme {
+  if (t >= 1) return to
+  if (t <= 0) return from
+  return {
+    shadow: mixColor(from.shadow, to.shadow, t),
+    labelBg: mixColor(from.labelBg, to.labelBg, t),
+    labelFg: mixColor(from.labelFg, to.labelFg, t),
+    grid: mixColor(from.grid, to.grid, t),
+    horizon: mixColor(from.horizon, to.horizon, t),
+    glow: mixColor(from.glow, to.glow, t),
+  }
+}
+
+export function mixGlobeTheme(from: GlobeTheme, to: GlobeTheme, t: number): GlobeTheme {
+  if (t >= 1) return to
+  if (t <= 0) return from
+  return {
+    ocean: mixColor(from.ocean, to.ocean, t),
+    land: mixColor(from.land, to.land, t),
+    grid: mixColor(from.grid, to.grid, t),
+    rim: mixColor(from.rim, to.rim, t),
+    beacon: mixColor(from.beacon, to.beacon, t),
+    beaconAlt: mixColor(from.beaconAlt, to.beaconAlt, t),
+    label: mixColor(from.label, to.label, t),
+  }
 }

@@ -1,9 +1,9 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { SONGS } from '../data/catalog'
 import { PASSERSBY } from '../data/crowd'
-import { safeHttpsUrl } from '../lib/safeUrl'
+import { safeHttpsUrl, safeSketchDataUrl } from '../lib/safeUrl'
 import { loadState, saveState } from '../lib/storage'
-import type { AppPersist, CategoryId, Passerby, Rating, Song } from '../types'
+import type { AppPersist, CategoryId, Passerby, Rating, ShareReason, Song } from '../types'
 
 interface ToastState {
   id: number
@@ -23,7 +23,7 @@ interface AppContextValue {
   tryRate: (songId: string, rating: Rating, passerbyId?: string) => boolean
   unlockPasserby: (passerbyId: string) => 'ok' | 'pending' | 'no-ticket' | 'missing'
   markListened: () => void
-  shareSong: (song: Song) => void
+  shareSong: (song: Song, reason?: ShareReason) => boolean
   forwardSong: (song: Song) => void
   deleteSong: (category: CategoryId, songId: string) => void
   setActiveRoad: (roadId: string | null) => void
@@ -33,6 +33,13 @@ const AppContext = createContext<AppContextValue | null>(null)
 
 function uniquePush(list: string[], id: string) {
   return list.includes(id) ? list : [...list, id]
+}
+
+function omitReason(reasons: Record<string, ShareReason>, songId: string) {
+  if (!(songId in reasons)) return reasons
+  const next = { ...reasons }
+  delete next[songId]
+  return next
 }
 
 function sanitizeIncomingSong(song: Song): Song | null {
@@ -163,18 +170,24 @@ export function AppProvider({ children }: { children: ReactNode }) {
       stateRef.current = next
       setState(next)
     }, []),
-    shareSong: (song) => {
+    shareSong: (song, reason) => {
       const safeSong = sanitizeIncomingSong(song)
       if (!safeSong) {
-        showToast('这首歌的试听地址不安全，没法分享。')
-        return
+        showToast('这首歌的试听地址不安全，没法推荐。')
+        return false
+      }
+      const text = reason?.text.trim().slice(0, 280) ?? ''
+      const sketch = safeSketchDataUrl(reason?.sketch ?? null)
+      if (!text && !sketch) {
+        showToast('先写一句理由，或画几笔，再送出推荐。')
+        return false
       }
       const current = stateRef.current
       const alreadyListed = current.sharedIds.includes(safeSong.id) && !current.deletedShared.includes(safeSong.id)
       const alreadyEarned = current.earnedShareIds.includes(safeSong.id)
       if (alreadyListed) {
-        showToast('这首已经在「我分享的」里')
-        return
+        showToast('这首已经在「我推荐的」里')
+        return false
       }
       const extraSongs = current.extraSongs.some((item) => item.id === safeSong.id) || SONGS.some((item) => item.id === safeSong.id)
         ? current.extraSongs
@@ -189,10 +202,15 @@ export function AppProvider({ children }: { children: ReactNode }) {
         shareRoads: current.activeRoadId
           ? { ...current.shareRoads, [safeSong.id]: current.activeRoadId }
           : current.shareRoads,
+        shareReasons: {
+          ...current.shareReasons,
+          [safeSong.id]: { text, sketch },
+        },
       }
       stateRef.current = next
       setState(next)
-      showToast(alreadyEarned ? '已重新放回「我分享的」' : '已分享，点评券 +1')
+      showToast(alreadyEarned ? '已重新放回「我推荐的」' : '已推荐，听歌券 +1')
+      return true
     },
     forwardSong: (song) => {
       const safeSong = sanitizeIncomingSong(song)
@@ -217,7 +235,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       }
       stateRef.current = next
       setState(next)
-      showToast(alreadyListed ? '这首已经在「我分享的」里' : '已转发到「我分享的」')
+      showToast(alreadyListed ? '这首已经在「我推荐的」里' : '已转发到「我推荐的」')
     },
     deleteSong: (category, songId) => {
       const prev = stateRef.current
@@ -226,6 +244,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
             ...prev,
             deletedShared: uniquePush(prev.deletedShared, songId),
             sharedIds: prev.sharedIds.filter((id) => id !== songId),
+            shareReasons: omitReason(prev.shareReasons, songId),
           }
         : category === 'hang'
           ? {

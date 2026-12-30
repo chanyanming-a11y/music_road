@@ -10,6 +10,16 @@ function hostAllowed(hostname: string) {
   return ALLOWED_HOSTS.some((allowed) => host === allowed || host.endsWith(`.${allowed}`))
 }
 
+const SKETCH_RE = /^data:image\/png;base64,[A-Za-z0-9+/]+={0,2}$/
+const SKETCH_MAX = 180_000
+
+export function safeSketchDataUrl(value: unknown): string | null {
+  if (typeof value !== 'string') return null
+  const trimmed = value.trim()
+  if (trimmed.length < 32 || trimmed.length > SKETCH_MAX) return null
+  return SKETCH_RE.test(trimmed) ? trimmed : null
+}
+
 export function safeHttpsUrl(value: unknown): string | null {
   if (typeof value !== 'string') return null
   const trimmed = value.trim()

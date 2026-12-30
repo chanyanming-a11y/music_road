@@ -1,9 +1,11 @@
 import { useEffect, useRef, useState } from 'react'
-import { CANVAS_THEME } from '../lib/theme'
+import { CANVAS_THEME, mixCanvasTheme, type ThemeId } from '../lib/theme'
 import { playPat, unlockAudio } from '../lib/sound'
 import { useApp } from '../state/AppState'
 import { useTheme } from '../state/ThemeState'
 import type { Passerby } from '../types'
+
+const THEME_FADE_MS = 480
 
 interface Walker {
   person: Passerby
@@ -136,7 +138,7 @@ function lerp(a: number, b: number, t: number) {
   return Math.round(a + (b - a) * t)
 }
 
-function processSheet(img: HTMLImageElement, mode: 'ink' | 'obsidian' | 'halo') {
+function processSheet(img: HTMLImageElement, mode: 'ink' | 'obsidian' | 'halo' | 'dusk' | 'duskHalo') {
   const sheet = document.createElement('canvas')
   sheet.width = img.naturalWidth
   sheet.height = img.naturalHeight
@@ -165,6 +167,20 @@ function processSheet(img: HTMLImageElement, mode: 'ink' | 'obsidian' | 'halo') 
       data[i + 2] = lerp(34, 226, t)
       continue
     }
+    if (mode === 'duskHalo') {
+      data[i] = 129
+      data[i + 1] = 148
+      data[i + 2] = 196
+      data[i + 3] = Math.min(data[i + 3], 200)
+      continue
+    }
+    if (mode === 'dusk') {
+      const t = Math.max(0, Math.min(1, lum / 255))
+      data[i] = lerp(19, 197, t)
+      data[i + 1] = lerp(24, 208, t)
+      data[i + 2] = lerp(38, 230, t)
+      continue
+    }
     if (lum > 210) {
       data[i] = 244
       data[i + 1] = 244
@@ -189,10 +205,18 @@ export function StreetScene({ people, stoppedId, onPat }: StreetSceneProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const wrapRef = useRef<HTMLDivElement>(null)
   const walkersRef = useRef<Walker[]>([])
-  const sheetsRef = useRef<{ ink: HTMLCanvasElement | null; obsidian: HTMLCanvasElement | null; halo: HTMLCanvasElement | null }>({
+  const sheetsRef = useRef<{
+    ink: HTMLCanvasElement | null
+    obsidian: HTMLCanvasElement | null
+    halo: HTMLCanvasElement | null
+    dusk: HTMLCanvasElement | null
+    duskHalo: HTMLCanvasElement | null
+  }>({
     ink: null,
     obsidian: null,
     halo: null,
+    dusk: null,
+    duskHalo: null,
   })
   const lastTapRef = useRef<{ id: string; time: number } | null>(null)
   const hoverIdRef = useRef<string | null>(null)
@@ -201,13 +225,19 @@ export function StreetScene({ people, stoppedId, onPat }: StreetSceneProps) {
   const stoppedRef = useRef(stoppedId)
   const peopleRef = useRef(people)
   const themeRef = useRef(theme)
+  const fadeFromRef = useRef<ThemeId>(theme)
+  const fadeAtRef = useRef(0)
   const sizeRef = useRef({ width: 0, height: 0 })
   const rosterKey = people.map((person) => person.id).join('|')
   const [ready, setReady] = useState(false)
   const [ripple, setRipple] = useState<{ x: number; y: number } | null>(null)
   stoppedRef.current = stoppedId
   peopleRef.current = people
-  themeRef.current = theme
+  if (themeRef.current !== theme) {
+    fadeFromRef.current = themeRef.current
+    fadeAtRef.current = performance.now()
+    themeRef.current = theme
+  }
 
   useEffect(() => {
     let cancelled = false
@@ -219,6 +249,8 @@ export function StreetScene({ people, stoppedId, onPat }: StreetSceneProps) {
         ink: processSheet(img, 'ink'),
         obsidian: processSheet(img, 'obsidian'),
         halo: processSheet(img, 'halo'),
+        dusk: processSheet(img, 'dusk'),
+        duskHalo: processSheet(img, 'duskHalo'),
       }
       setReady(true)
     }
@@ -272,10 +304,12 @@ export function StreetScene({ people, stoppedId, onPat }: StreetSceneProps) {
       last = now
       const width = wrap.clientWidth
       const height = wrap.clientHeight
-      const palette = CANVAS_THEME[themeRef.current]
+      const fadeT = Math.min(1, (now - fadeAtRef.current) / THEME_FADE_MS)
+      const palette = mixCanvasTheme(CANVAS_THEME[fadeFromRef.current], CANVAS_THEME[themeRef.current], fadeT)
+      const nightLike = themeRef.current === 'obsidian' || themeRef.current === 'dusk'
       ctx.clearRect(0, 0, width, height)
 
-      if (themeRef.current === 'swiss') {
+      if (themeRef.current === 'swiss' || themeRef.current === 'afternoon') {
         ctx.strokeStyle = palette.grid
         ctx.lineWidth = 1
         const vanishX = width * 0.5
@@ -295,6 +329,28 @@ export function StreetScene({ people, stoppedId, onPat }: StreetSceneProps) {
           ctx.lineTo(width, y)
           ctx.stroke()
         }
+      }
+
+      if (themeRef.current === 'afternoon') {
+        const beam = ctx.createLinearGradient(width * 0.08, 0, width * 0.92, height)
+        beam.addColorStop(0, 'rgba(255, 255, 255, 0)')
+        beam.addColorStop(0.34, 'rgba(255, 255, 255, 0)')
+        beam.addColorStop(0.46, 'rgba(255, 255, 255, 0.34)')
+        beam.addColorStop(0.54, 'rgba(37, 99, 235, 0.07)')
+        beam.addColorStop(0.68, 'rgba(255, 255, 255, 0)')
+        ctx.fillStyle = beam
+        ctx.fillRect(0, 0, width, height)
+        ctx.save()
+        ctx.strokeStyle = 'rgba(17, 20, 24, 0.06)'
+        ctx.lineWidth = 18
+        for (let i = 0; i < 5; i += 1) {
+          const x = width * (0.12 + i * 0.18)
+          ctx.beginPath()
+          ctx.moveTo(x, height * 0.22)
+          ctx.lineTo(x + width * 0.28, height)
+          ctx.stroke()
+        }
+        ctx.restore()
       } else if (themeRef.current === 'obsidian') {
         const glow = ctx.createRadialGradient(width * 0.5, height * 0.22, 10, width * 0.5, height * 0.4, width * 0.7)
         glow.addColorStop(0, palette.glow)
@@ -312,10 +368,45 @@ export function StreetScene({ people, stoppedId, onPat }: StreetSceneProps) {
         floor.addColorStop(1, 'rgba(22, 28, 36, 0.52)')
         ctx.fillStyle = floor
         ctx.fillRect(0, height * 0.42, width, height * 0.58)
+      } else if (themeRef.current === 'dusk') {
+        const sky = ctx.createLinearGradient(0, 0, 0, height)
+        sky.addColorStop(0, 'rgba(18, 24, 38, 0)')
+        sky.addColorStop(0.22, 'rgba(129, 140, 248, 0.16)')
+        sky.addColorStop(0.34, 'rgba(103, 232, 249, 0.22)')
+        sky.addColorStop(0.48, 'rgba(18, 24, 38, 0)')
+        ctx.fillStyle = sky
+        ctx.fillRect(0, 0, width, height)
+        const glow = ctx.createRadialGradient(width * 0.5, height * 0.3, 8, width * 0.5, height * 0.34, width * 0.72)
+        glow.addColorStop(0, palette.glow)
+        glow.addColorStop(1, 'transparent')
+        ctx.fillStyle = glow
+        ctx.fillRect(0, 0, width, height)
+        ctx.strokeStyle = palette.horizon
+        ctx.lineWidth = 1.2
+        ctx.beginPath()
+        ctx.moveTo(0, height * 0.3)
+        ctx.lineTo(width, height * 0.3)
+        ctx.stroke()
+        const floor = ctx.createLinearGradient(0, height * 0.4, 0, height)
+        floor.addColorStop(0, 'transparent')
+        floor.addColorStop(0.5, 'rgba(26, 34, 54, 0.34)')
+        floor.addColorStop(1, 'rgba(18, 24, 38, 0.62)')
+        ctx.fillStyle = floor
+        ctx.fillRect(0, height * 0.4, width, height * 0.6)
       }
 
-      const sheet = themeRef.current === 'obsidian' ? sheetsRef.current.obsidian : sheetsRef.current.ink
-      const halo = themeRef.current === 'obsidian' ? sheetsRef.current.halo : null
+      const sheet =
+        themeRef.current === 'obsidian'
+          ? sheetsRef.current.obsidian
+          : themeRef.current === 'dusk'
+            ? sheetsRef.current.dusk
+            : sheetsRef.current.ink
+      const halo =
+        themeRef.current === 'obsidian'
+          ? sheetsRef.current.halo
+          : themeRef.current === 'dusk'
+            ? sheetsRef.current.duskHalo
+            : null
       const walkers = [...walkersRef.current].sort((a, b) => a.y - b.y || a.scale - b.scale)
       const drawn: { walker: Walker; bob: number }[] = []
 
@@ -336,14 +427,24 @@ export function StreetScene({ people, stoppedId, onPat }: StreetSceneProps) {
 
         ctx.save()
         ctx.fillStyle = palette.shadow
-        ctx.beginPath()
-        ctx.ellipse(walker.x + w / 2, walker.y + 7 + bob * 0.2, w * 0.26, 5, 0, 0, Math.PI * 2)
-        ctx.fill()
+        if (themeRef.current === 'afternoon') {
+          ctx.save()
+          ctx.translate(walker.x + w / 2, walker.y + 8 + bob * 0.2)
+          ctx.rotate(-0.62)
+          ctx.beginPath()
+          ctx.ellipse(w * 0.22, 0, w * (0.42 + walker.lane * 0.04), 4.2, 0, 0, Math.PI * 2)
+          ctx.fill()
+          ctx.restore()
+        } else {
+          ctx.beginPath()
+          ctx.ellipse(walker.x + w / 2, walker.y + 7 + bob * 0.2, w * 0.26, 5, 0, 0, Math.PI * 2)
+          ctx.fill()
+        }
 
         if (sheet) {
           const rect = spriteRect(walker.person.sprite)
           const depth = walker.lane / Math.max(1, LANES.length - 1)
-          if (themeRef.current === 'obsidian') {
+          if (nightLike) {
             ctx.globalAlpha = 0.7 + depth * 0.3
           }
           ctx.translate(walker.x + (walker.dir === -1 ? w : 0), drawY)

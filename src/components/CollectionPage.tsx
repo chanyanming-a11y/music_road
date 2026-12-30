@@ -10,7 +10,7 @@ import { useTheme } from '../state/ThemeState'
 import type { CategoryId, Song } from '../types'
 
 const CATEGORIES: { id: CategoryId; label: string }[] = [
-  { id: 'shared', label: '我分享的' },
+  { id: 'shared', label: '我推荐的' },
   { id: 'hang', label: '我点夯的' },
   { id: 'la', label: '我点拉的' },
 ]
@@ -180,7 +180,7 @@ export function CollectionPage({ onSearch }: { onSearch: () => void }) {
         >
           {state.soundOn ? '滴答声开' : '滴答声关'}
         </button>
-        <button className="text-btn" onClick={onSearch}>搜歌分享</button>
+        <button className="text-btn" onClick={onSearch}>我要推荐</button>
       </div>
 
       {player.blocked ? <p className="hint dwell-unlock">轻触页面即可开始播放</p> : null}
@@ -188,7 +188,7 @@ export function CollectionPage({ onSearch }: { onSearch: () => void }) {
       {songs.length === 0 ? (
         <div className="empty-shelf">
           <p>这一格暂时空着。</p>
-          <button className="solid-btn" onClick={onSearch}>去搜一首歌</button>
+          <button className="solid-btn" onClick={onSearch}>去推荐一首歌</button>
         </div>
       ) : (
         <div className="playlist-stage" ref={stageRef}>
@@ -202,6 +202,7 @@ export function CollectionPage({ onSearch }: { onSearch: () => void }) {
                 playing={player.songId === song.id && player.playing}
                 progress={index === active ? progress : 0}
                 roadLabel={roadOf(state.shareRoads[song.id]) ? `${roadOf(state.shareRoads[song.id])?.city} · ${roadOf(state.shareRoads[song.id])?.street}` : null}
+                reason={category === 'shared' ? state.shareReasons[song.id] : undefined}
                 rowRef={(node) => {
                   rowRefs.current[index] = node
                 }}
@@ -243,6 +244,7 @@ function PlaylistRow({
   playing,
   progress,
   roadLabel,
+  reason,
   rowRef,
   onFocus,
   onDelete,
@@ -254,6 +256,7 @@ function PlaylistRow({
   playing: boolean
   progress: number
   roadLabel: string | null
+  reason?: { text: string; sketch: string | null }
   rowRef: (node: HTMLButtonElement | null) => void
   onFocus: () => void
   onDelete: () => void
@@ -279,6 +282,13 @@ function PlaylistRow({
             <b style={{ width: `${progress * 100}%` }} />
           </span>
         </div>
+      ) : null}
+      {active && reason ? (
+        <aside className="reason-card reason-inline">
+          <p className="eyebrow">推荐理由</p>
+          {reason.text ? <p>{reason.text}</p> : null}
+          {reason.sketch ? <img src={reason.sketch} alt="手写推荐理由" /> : null}
+        </aside>
       ) : null}
       <div className="playlist-actions">
         {rating ? (

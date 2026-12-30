@@ -4,6 +4,7 @@ export interface Road {
   street: string
   lat: number
   lon: number
+  timezone: string
   vibe: string
   sharers: number
   listeners: number
@@ -16,6 +17,7 @@ export const ROADS: Road[] = [
     street: '下北泽',
     lat: 35.661,
     lon: 139.668,
+    timezone: 'Asia/Tokyo',
     vibe: 'Indie / City Pop',
     sharers: 128,
     listeners: 864,
@@ -26,6 +28,7 @@ export const ROADS: Road[] = [
     street: 'Kreuzberg',
     lat: 52.499,
     lon: 13.403,
+    timezone: 'Europe/Berlin',
     vibe: 'Nocturnal / Electronic',
     sharers: 96,
     listeners: 742,
@@ -36,6 +39,7 @@ export const ROADS: Road[] = [
     street: '巨鹿路',
     lat: 31.221,
     lon: 121.455,
+    timezone: 'Asia/Shanghai',
     vibe: '华语独立 / 夜行',
     sharers: 154,
     listeners: 910,
@@ -46,6 +50,7 @@ export const ROADS: Road[] = [
     street: 'Soho',
     lat: 51.513,
     lon: -0.136,
+    timezone: 'Europe/London',
     vibe: 'Soul / Rock Archive',
     sharers: 111,
     listeners: 688,
@@ -56,6 +61,7 @@ export const ROADS: Road[] = [
     street: 'Williamsburg',
     lat: 40.714,
     lon: -73.961,
+    timezone: 'America/New_York',
     vibe: 'Experimental / Loft',
     sharers: 87,
     listeners: 603,
@@ -66,6 +72,7 @@ export const ROADS: Road[] = [
     street: '木屋町',
     lat: 35.004,
     lon: 135.771,
+    timezone: 'Asia/Tokyo',
     vibe: 'Jazz / Ambient Walk',
     sharers: 73,
     listeners: 521,

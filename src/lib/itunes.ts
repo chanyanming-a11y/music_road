@@ -39,8 +39,8 @@ export function songFromItunes(track: ItunesTrack, index = 0): Song | null {
 export function localSearch(query: string, extra: Song[] = []): Song[] {
   const q = query.trim().toLowerCase()
   const pool = [...SONGS, ...extra]
-  if (!q) return pool.slice(0, 8)
-  return pool.filter((song) => `${song.title} ${song.artist} ${song.album}`.toLowerCase().includes(q)).slice(0, 12)
+  if (!q) return pool.slice(0, 16)
+  return pool.filter((song) => `${song.title} ${song.artist} ${song.album}`.toLowerCase().includes(q)).slice(0, 16)
 }
 
 export async function searchItunes(query: string, signal?: AbortSignal): Promise<Song[]> {

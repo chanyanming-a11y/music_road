@@ -28,6 +28,7 @@ export function SongDetail({ person, onBack, onSearch }: SongDetailProps) {
   const vinylOut = Boolean(song && player.songId === song.id && (player.playing || player.current > 0))
   const progress = player.duration > 0 ? Math.min(1, player.current / player.duration) : 0
   const artworkUrl = song ? safeHttpsUrl(song.artworkUrl) : null
+  const shareReason = song ? state.shareReasons[song.id] : undefined
   const current = player.songId === song?.id ? player.current : 0
   const duration = player.songId === song?.id ? player.duration : 30
 
@@ -167,10 +168,18 @@ export function SongDetail({ person, onBack, onSearch }: SongDetailProps) {
       </div>
       {rating ? <p className="locked-note">已锁定为「{rating === 'hang' ? '夯' : '拉'}」</p> : <p className="locked-note">听完后必须选夯或拉，才能再拆下一张。</p>}
 
+      {shareReason ? (
+        <aside className="reason-card detail-reason">
+          <p className="eyebrow">我的推荐理由</p>
+          {shareReason.text ? <p>{shareReason.text}</p> : null}
+          {shareReason.sketch ? <img src={shareReason.sketch} alt="手写推荐理由" /> : null}
+        </aside>
+      ) : null}
+
       {rating ? (
         <div className="after-rate">
           <button className="solid-btn" onClick={() => forwardSong(song)}>转发</button>
-          <button className="ghost-btn" onClick={onSearch}>搜歌分享</button>
+          <button className="ghost-btn" onClick={onSearch}>我要推荐</button>
         </div>
       ) : null}
     </section>

@@ -1,8 +1,8 @@
 import { SEED_HANG_IDS, SEED_LA_IDS, SEED_RATINGS, SEED_SHARED_IDS, SONGS } from '../data/catalog'
 import { PASSERSBY } from '../data/crowd'
 import { ROAD_IDS } from '../data/roads'
-import type { AppPersist, PendingListen, Rating, Song } from '../types'
-import { safeHttpsUrl } from './safeUrl'
+import type { AppPersist, PendingListen, Rating, ShareReason, Song } from '../types'
+import { safeHttpsUrl, safeSketchDataUrl } from './safeUrl'
 
 const KEY = 'music-road-state-v1'
 const SONG_IDS = new Set(SONGS.map((song) => song.id))
@@ -29,6 +29,7 @@ export function createInitialState(): AppPersist {
     soundOn: true,
     activeRoadId: null,
     shareRoads: {},
+    shareReasons: {},
   }
 }
 
@@ -141,7 +142,21 @@ export function sanitizeState(parsed: unknown): AppPersist {
     soundOn: raw.soundOn !== false,
     activeRoadId: typeof raw.activeRoadId === 'string' && ROAD_IDS.has(raw.activeRoadId) ? raw.activeRoadId : null,
     shareRoads: sanitizeShareRoads(raw.shareRoads),
+    shareReasons: sanitizeShareReasons(raw.shareReasons),
   }
+}
+
+function sanitizeShareReasons(value: unknown): Record<string, ShareReason> {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return {}
+  const next: Record<string, ShareReason> = {}
+  for (const [id, reason] of Object.entries(value as Record<string, unknown>)) {
+    if (typeof id !== 'string' || !id || !reason || typeof reason !== 'object') continue
+    const text = typeof (reason as ShareReason).text === 'string' ? (reason as ShareReason).text.trim().slice(0, 280) : ''
+    const sketch = safeSketchDataUrl((reason as ShareReason).sketch)
+    if (!text && !sketch) continue
+    next[id] = { text, sketch }
+  }
+  return next
 }
 
 function sanitizeShareRoads(value: unknown): Record<string, string> {
