@@ -1142,7 +1142,7 @@ img { max-width: 100%; display: block; }
 .bottle-chain.compact {
   margin: 8px 0 0;
   max-width: 210px;
-  max-height: 168px;
+  max-height: 196px;
 }
 .bottle-chain-head {
   display: flex;
@@ -1226,8 +1226,11 @@ img { max-width: 100%; display: block; }
 }
 .rate-composer .composer-field { margin-top: 8px; }
 .rate-composer .sketch-canvas-wrap { height: 108px; }
-.sketch-toggle { padding: 4px 0 8px; }
-.sketch-toggle.on { color: var(--accent-ink); }
+.sketch-toggle { margin: 0 0 8px; }
+.sketch-toggle.on {
+  color: var(--accent-ink);
+  border-color: var(--accent-ink);
+}
 .composer-hint {
   margin: 0 0 8px;
   color: var(--accent-ink);

@@ -98,7 +98,7 @@ export function RateComposer({ verdict, onSeal }: RateComposerProps) {
       {voiceNote ? <p className="hint">{voiceNote}</p> : null}
       <button
         type="button"
-        className={`text-btn sketch-toggle ${sketchOpen ? 'on' : ''}`}
+        className={`mini-btn sketch-toggle ${sketchOpen ? 'on' : ''}`}
         onClick={() => setSketchOpen((open) => !open)}
       >
         {sketchOpen ? '收起手写笔画' : '可选手写笔画'}
