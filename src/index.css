@@ -263,6 +263,7 @@ img { max-width: 100%; display: block; }
   max-width: 100%;
   overflow: hidden;
 }
+.street { position: relative; }
 .detail > *,
 .search-sheet > * {
   flex-shrink: 0;
@@ -348,6 +349,7 @@ img { max-width: 100%; display: block; }
   height: 100%;
   display: block;
   touch-action: none;
+  cursor: pointer;
 }
 .street-canvas-wrap { background: var(--paper); }
 [data-theme="obsidian"] .street-canvas-wrap { background: #0B0B0D; }
@@ -401,7 +403,8 @@ img { max-width: 100%; display: block; }
   position: absolute;
   left: 16px;
   right: 16px;
-  bottom: 18px;
+  top: 118px;
+  bottom: auto;
   z-index: 3;
   text-align: center;
 }
@@ -446,6 +449,12 @@ img { max-width: 100%; display: block; }
 }
 .greet-card h2 { margin: 6px 0; font-size: 20px; }
 .greet-card p { margin: 0 0 6px; }
+.greet-counts {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  letter-spacing: 0.08em;
+  color: var(--accent-ink);
+}
 .note, .hint, .locked-note, .search-lead { color: var(--ink-soft); font-size: 13px; line-height: 1.5; }
 .greet-actions, .after-rate, .rate-row, .collection-tools {
   display: flex;

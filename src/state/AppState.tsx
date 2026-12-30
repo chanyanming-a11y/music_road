@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { PASSERSBY, SONGS } from '../data/catalog'
+import { SONGS } from '../data/catalog'
+import { PASSERSBY } from '../data/crowd'
 import { safeHttpsUrl } from '../lib/safeUrl'
 import { loadState, saveState } from '../lib/storage'
 import type { AppPersist, CategoryId, Passerby, Rating, Song } from '../types'

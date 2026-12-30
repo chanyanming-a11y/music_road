@@ -187,6 +187,7 @@ function Shell() {
                     <p>
                       {songOf(liveStopped.songId)?.title} — {songOf(liveStopped.songId)?.artist}
                     </p>
+                    <p className="greet-counts">夯 {liveStopped.hang} · 拉 {liveStopped.la}</p>
                     <p className="note">{liveStopped.note}</p>
                     {gate === 'pending' ? (
                       <p className="gate">你还有一首听过但没点评的歌。先回去选夯或拉，再拆下一张。</p>
