@@ -1,4 +1,5 @@
 import type { ThemeId } from './theme'
+import { isDarkTheme } from './theme'
 
 function clamp(value: number, min: number, max: number) {
   return Math.min(max, Math.max(min, value))
@@ -62,27 +63,47 @@ function hslToHex(h: number, s: number, l: number) {
   return `#${toHex(r)}${toHex(g)}${toHex(b)}`
 }
 
-function towardHue(from: number, target: number, amount: number) {
-  const delta = ((target - from + 540) % 360) - 180
-  return (from + delta * amount + 360) % 360
+function channelLuminance(value: number) {
+  const next = value / 255
+  return next <= 0.03928 ? next / 12.92 : ((next + 0.055) / 1.055) ** 2.4
 }
+
+export function relativeLuminance(hex: string) {
+  const rgb = parseHex(hex) ?? { r: 180, g: 180, b: 176 }
+  return 0.2126 * channelLuminance(rgb.r) + 0.7152 * channelLuminance(rgb.g) + 0.0722 * channelLuminance(rgb.b)
+}
+
+export interface CoverWash {
+  bg: string
+  ink: string
+  inkSoft: string
+  line: string
+  glassBg: string
+  glassBgStrong: string
+  glassBorder: string
+  accentInk: string
+  darkText: boolean
+}
+
+const WASH_VARS = ['--ink', '--ink-soft', '--line', '--glass-bg', '--glass-bg-strong', '--glass-border', '--accent-ink'] as const
 
 export function themeWash(hex: string, theme: ThemeId): string {
   const rgb = parseHex(hex) ?? { r: 180, g: 180, b: 176 }
   const { h, s, l } = rgbToHsl(rgb.r, rgb.g, rgb.b)
+  const chroma = s < 10 ? 16 + (l % 7) : s
   if (theme === 'swiss') {
-    return hslToHex(h, clamp(s * 0.18, 4, 14), clamp(89 + (l - 50) * 0.03, 87, 93))
+    return hslToHex(h, clamp(chroma * 0.86, 36, 68), clamp(74 + (l - 50) * 0.16, 70, 84))
   }
-  if (theme === 'obsidian') {
-    return hslToHex(towardHue(h, 168, 0.35), clamp(s * 0.22, 6, 16), clamp(9 + (l - 50) * 0.02, 8, 13))
+  if (theme === 'mono') {
+    return hslToHex(h, clamp(chroma * 0.74, 32, 60), clamp(76 + (l - 50) * 0.16, 72, 86))
   }
   if (theme === 'afternoon') {
-    return hslToHex(towardHue(h, 210, 0.55), clamp(s * 0.1, 3, 10), clamp(87 + (l - 50) * 0.025, 85, 91))
+    return hslToHex(h, clamp(chroma * 0.82, 34, 64), clamp(73 + (l - 50) * 0.16, 69, 83))
   }
   if (theme === 'dusk') {
-    return hslToHex(towardHue(h, 222, 0.86), clamp(s * 0.12, 6, 12), clamp(11 + (l - 50) * 0.015, 10, 14))
+    return hslToHex(h, clamp(chroma * 0.78, 32, 62), clamp(22 + (l - 50) * 0.12, 14, 30))
   }
-  return hslToHex(h, clamp(s * 0.06, 1, 6), clamp(92 + (l - 50) * 0.02, 90, 95))
+  return hslToHex(h, clamp(chroma * 0.76, 30, 60), clamp(20 + (l - 50) * 0.12, 12, 28))
 }
 
 export function themePaper(theme: ThemeId) {
@@ -91,4 +112,63 @@ export function themePaper(theme: ThemeId) {
   if (theme === 'afternoon') return '#ECEEEB'
   if (theme === 'dusk') return '#121826'
   return '#F4F4F2'
+}
+
+export function coverWash(hex: string, theme: ThemeId): CoverWash {
+  const bg = themeWash(hex, theme)
+  const darkText = relativeLuminance(bg) >= 0.36
+  if (darkText) {
+    return {
+      bg,
+      ink: '#141414',
+      inkSoft: 'rgba(20, 20, 20, 0.64)',
+      line: 'rgba(20, 20, 20, 0.22)',
+      glassBg: 'rgba(255, 255, 255, 0.46)',
+      glassBgStrong: 'rgba(255, 255, 255, 0.72)',
+      glassBorder: 'rgba(255, 255, 255, 0.78)',
+      accentInk: '#141414',
+      darkText: true,
+    }
+  }
+  return {
+    bg,
+    ink: isDarkTheme(theme) ? '#F3F1EA' : '#F7F4EE',
+    inkSoft: 'rgba(247, 244, 238, 0.72)',
+    line: 'rgba(247, 244, 238, 0.28)',
+    glassBg: 'rgba(10, 12, 16, 0.42)',
+    glassBgStrong: 'rgba(10, 12, 16, 0.62)',
+    glassBorder: 'rgba(255, 255, 255, 0.24)',
+    accentInk: '#F7F4EE',
+    darkText: false,
+  }
+}
+
+export function applyCoverWash(frame: HTMLElement, wash: CoverWash) {
+  frame.style.backgroundColor = wash.bg
+  frame.style.setProperty('--ink', wash.ink)
+  frame.style.setProperty('--ink-soft', wash.inkSoft)
+  frame.style.setProperty('--line', wash.line)
+  frame.style.setProperty('--glass-bg', wash.glassBg)
+  frame.style.setProperty('--glass-bg-strong', wash.glassBgStrong)
+  frame.style.setProperty('--glass-border', wash.glassBorder)
+  frame.style.setProperty('--accent-ink', wash.accentInk)
+  frame.dataset.coverWash = wash.darkText ? 'light' : 'dark'
+}
+
+export function clearCoverWash(frame: HTMLElement) {
+  frame.style.backgroundColor = ''
+  for (const key of WASH_VARS) frame.style.removeProperty(key)
+  delete frame.dataset.coverWash
+}
+
+export function fallbackCoverColor(seed: string) {
+  let hash = 2166136261
+  for (let i = 0; i < seed.length; i += 1) {
+    hash ^= seed.charCodeAt(i)
+    hash = Math.imul(hash, 16777619)
+  }
+  const hue = hash % 360
+  const sat = 44 + (hash % 16)
+  const lit = 40 + ((hash >>> 8) % 12)
+  return hslToHex(hue, sat, lit)
 }

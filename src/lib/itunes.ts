@@ -1,6 +1,7 @@
 import { SONGS } from '../data/catalog'
 import type { Song } from '../types'
 import { safeHttpsUrl } from './safeUrl'
+import { fallbackCoverColor } from './wash'
 
 interface ItunesTrack {
   trackId: number
@@ -11,14 +12,13 @@ interface ItunesTrack {
   artworkUrl100?: string
 }
 
-const PALETTE = ['#C5CDD6', '#B7C2B8', '#C9C3B4', '#B9C4CE', '#C2B8C4', '#BFC8BE', '#C8C2B6']
 const SEARCH_TIMEOUT_MS = 8000
 
 export function artworkLarge(url: string) {
   return url.replace(/\/\d+x\d+bb\./, '/600x600bb.')
 }
 
-export function songFromItunes(track: ItunesTrack, index = 0): Song | null {
+export function songFromItunes(track: ItunesTrack): Song | null {
   if (!track.previewUrl || !track.artworkUrl100 || typeof track.trackId !== 'number') return null
   if (typeof track.trackName !== 'string' || typeof track.artistName !== 'string') return null
   const previewUrl = safeHttpsUrl(track.previewUrl)
@@ -32,7 +32,7 @@ export function songFromItunes(track: ItunesTrack, index = 0): Song | null {
     album: track.collectionName ?? '',
     previewUrl,
     artworkUrl,
-    bgColor: PALETTE[index % PALETTE.length],
+    bgColor: fallbackCoverColor(`${track.trackId}:${artworkUrl}`),
   }
 }
 
@@ -61,8 +61,8 @@ export async function searchItunes(query: string, signal?: AbortSignal): Promise
     if (!response.ok) throw new Error('itunes search failed')
     const data = (await response.json()) as { results?: ItunesTrack[] }
     const songs: Song[] = []
-    for (const [index, track] of (data.results ?? []).entries()) {
-      const song = songFromItunes(track, index)
+    for (const track of data.results ?? []) {
+      const song = songFromItunes(track)
       if (song) songs.push(song)
     }
     return songs
