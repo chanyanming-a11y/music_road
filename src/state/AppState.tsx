@@ -3,7 +3,7 @@ import { SONGS } from '../data/catalog'
 import { PASSERSBY } from '../data/crowd'
 import { safeHttpsUrl, safeSketchDataUrl } from '../lib/safeUrl'
 import { loadState, saveState } from '../lib/storage'
-import type { AppPersist, CategoryId, Passerby, Rating, ShareReason, Song } from '../types'
+import type { AppPersist, BottleNote, CategoryId, Passerby, Rating, RatingReason, ShareReason, Song } from '../types'
 
 interface ToastState {
   id: number
@@ -21,6 +21,13 @@ interface AppContextValue {
   dismissOnboarding: () => void
   setSoundOn: (on: boolean) => void
   tryRate: (songId: string, rating: Rating, passerbyId?: string) => boolean
+  sealRating: (
+    songId: string,
+    rating: Rating,
+    reason: { text: string; sketch: string | null; street: string; localTime: string },
+    passerbyId?: string,
+  ) => boolean
+  bottleNotesOf: (songId: string) => BottleNote[]
   unlockPasserby: (passerbyId: string) => 'ok' | 'pending' | 'no-ticket' | 'missing'
   markListened: () => void
   shareSong: (song: Song, reason?: ShareReason) => boolean
@@ -99,6 +106,54 @@ export function AppProvider({ children }: { children: ReactNode }) {
     return ids.filter((id) => !deleted.includes(id)).map((id) => songsById[id]).filter((song): song is Song => Boolean(song))
   }
 
+  const bottleNotesOf = (songId: string) => state.bottleNotes[songId] ?? []
+
+  const sealIntoState = (
+    songId: string,
+    rating: Rating,
+    reason: RatingReason | null,
+    passerbyId?: string,
+  ) => {
+    const prev = stateRef.current
+    const chain = [...(prev.bottleNotes[songId] ?? [])]
+    const next: AppPersist = {
+      ...prev,
+      ratings: { ...prev.ratings, [songId]: rating },
+      hangIds: rating === 'hang' ? uniquePush(prev.hangIds, songId) : prev.hangIds,
+      laIds: rating === 'la' ? uniquePush(prev.laIds, songId) : prev.laIds,
+      deletedHang: rating === 'hang' ? prev.deletedHang.filter((id) => id !== songId) : prev.deletedHang,
+      deletedLa: rating === 'la' ? prev.deletedLa.filter((id) => id !== songId) : prev.deletedLa,
+      pending: prev.pending?.songId === songId ? null : prev.pending,
+    }
+    if (reason) {
+      const bottleNote: BottleNote = {
+        id: `${songId}-me-${Date.now()}`,
+        type: rating,
+        author: '我',
+        street: reason.street,
+        localTime: reason.localTime,
+        text: reason.text,
+        sketchDataUrl: reason.sketch,
+      }
+      next.bottleNotes = { ...prev.bottleNotes, [songId]: [...chain, bottleNote].slice(-24) }
+      next.ratingReasons = { ...prev.ratingReasons, [songId]: reason }
+    }
+    if (passerbyId) {
+      const current = next.counts[passerbyId] ?? { hang: 0, la: 0 }
+      next.counts = {
+        ...next.counts,
+        [passerbyId]: {
+          hang: current.hang + (rating === 'hang' ? 1 : 0),
+          la: current.la + (rating === 'la' ? 1 : 0),
+        },
+      }
+    }
+    stateRef.current = next
+    setState(next)
+    showToast('已封存你的评价')
+    return true
+  }
+
   const value: AppContextValue = {
     state,
     songsById,
@@ -117,36 +172,33 @@ export function AppProvider({ children }: { children: ReactNode }) {
       stateRef.current = next
       setState(next)
     },
-    tryRate: (songId, rating, passerbyId) => {
+    tryRate: (songId) => {
+      if (stateRef.current.ratings[songId]) {
+        showToast('咱不回头')
+        return false
+      }
+      return false
+    },
+    sealRating: (songId, rating, reason, passerbyId) => {
       const prev = stateRef.current
       if (prev.ratings[songId]) {
         showToast('咱不回头')
         return false
       }
-      const next: AppPersist = {
-        ...prev,
-        ratings: { ...prev.ratings, [songId]: rating },
-        hangIds: rating === 'hang' ? uniquePush(prev.hangIds, songId) : prev.hangIds,
-        laIds: rating === 'la' ? uniquePush(prev.laIds, songId) : prev.laIds,
-        deletedHang: rating === 'hang' ? prev.deletedHang.filter((id) => id !== songId) : prev.deletedHang,
-        deletedLa: rating === 'la' ? prev.deletedLa.filter((id) => id !== songId) : prev.deletedLa,
-        pending: prev.pending?.songId === songId ? null : prev.pending,
+      const text = reason.text.trim().slice(0, 280)
+      const sketch = safeSketchDataUrl(reason.sketch)
+      if (!text && !sketch) {
+        showToast('先留一句话，或画几笔，再封存评价。')
+        return false
       }
-      if (passerbyId) {
-        const current = next.counts[passerbyId] ?? { hang: 0, la: 0 }
-        next.counts = {
-          ...next.counts,
-          [passerbyId]: {
-            hang: current.hang + (rating === 'hang' ? 1 : 0),
-            la: current.la + (rating === 'la' ? 1 : 0),
-          },
-        }
-      }
-      stateRef.current = next
-      setState(next)
-      showToast(rating === 'hang' ? '已记下：夯。对方也得到一次分享机会。' : '已记下：拉。对方也得到一次分享机会。')
-      return true
+      return sealIntoState(songId, rating, {
+        text,
+        sketch,
+        street: reason.street.trim().slice(0, 40) || '这条街',
+        localTime: /^\d{2}:\d{2}$/.test(reason.localTime) ? reason.localTime : '00:00',
+      }, passerbyId)
     },
+    bottleNotesOf,
     unlockPasserby: (passerbyId) => {
       const prev = stateRef.current
       const person = PASSERSBY.find((item) => item.id === passerbyId)

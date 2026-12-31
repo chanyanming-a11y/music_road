@@ -8,6 +8,7 @@ import { themePaper, themeWash } from '../lib/wash'
 import { useApp } from '../state/AppState'
 import { useTheme } from '../state/ThemeState'
 import type { CategoryId, Song } from '../types'
+import { BottleChain } from './BottleChain'
 
 const CATEGORIES: { id: CategoryId; label: string }[] = [
   { id: 'shared', label: '我推荐的' },
@@ -18,16 +19,17 @@ const CATEGORIES: { id: CategoryId; label: string }[] = [
 const DWELL_MS = 220
 
 export function CollectionPage({ onSearch }: { onSearch: () => void }) {
-  const { listOf, state, setSoundOn, deleteSong, showToast } = useApp()
+  const { listOf, state, setSoundOn, deleteSong, bottleNotesOf } = useApp()
   const { theme } = useTheme()
   const [category, setCategory] = useState<CategoryId>('shared')
   const songs = listOf(category)
   const [active, setActive] = useState(0)
+  const [sheetOpen, setSheetOpen] = useState(false)
   const scrollerRef = useRef<HTMLDivElement>(null)
   const stageRef = useRef<HTMLDivElement>(null)
   const coverRef = useRef<HTMLDivElement>(null)
   const rowRefs = useRef<(HTMLButtonElement | null)[]>([])
-  const dragRef = useRef<{ dx: number; dy: number; x: number; y: number } | null>(null)
+  const dragRef = useRef<{ dx: number; dy: number; x: number; y: number; moved: number } | null>(null)
   const [coverPos, setCoverPos] = useState({ x: 0, y: 0 })
   const [tilt, setTilt] = useState(0)
   const [dragging, setDragging] = useState(false)
@@ -36,12 +38,16 @@ export function CollectionPage({ onSearch }: { onSearch: () => void }) {
   const current = songs[Math.min(active, Math.max(0, songs.length - 1))]
   const bg = current ? themeWash(current.bgColor, theme) : themePaper(theme)
   const artworkUrl = current ? safeHttpsUrl(current.artworkUrl) : null
-  const sharedRoad = current ? roadOf(state.shareRoads[current.id]) : null
   const playingCurrent = Boolean(current && player.songId === current.id && player.playing)
   const progress = playingCurrent && player.duration > 0 ? Math.min(1, player.current / player.duration) : 0
+  const shareReason = current ? state.shareReasons[current.id] : undefined
+  const ratingReason = current ? state.ratingReasons[current.id] : undefined
+  const bottleNotes = current ? bottleNotesOf(current.id) : []
+  const sharedRoad = current ? roadOf(state.shareRoads[current.id]) : null
 
   useEffect(() => {
     setActive(0)
+    setSheetOpen(false)
     setCoverPos({ x: 0, y: 0 })
     setTilt(0)
     scrollerRef.current?.scrollTo({ top: 0 })
@@ -128,24 +134,31 @@ export function CollectionPage({ onSearch }: { onSearch: () => void }) {
     }
   }
 
+  const openSheet = () => {
+    if (!current) return
+    setSheetOpen(true)
+  }
+
   const onCoverPointerDown = (event: PointerEvent<HTMLDivElement>) => {
     event.preventDefault()
     event.currentTarget.setPointerCapture(event.pointerId)
-    dragRef.current = { dx: event.clientX, dy: event.clientY, x: coverPos.x, y: coverPos.y }
+    dragRef.current = { dx: event.clientX, dy: event.clientY, x: coverPos.x, y: coverPos.y, moved: 0 }
     setDragging(true)
   }
   const onCoverPointerMove = (event: PointerEvent<HTMLDivElement>) => {
     if (!dragRef.current) return
     const deltaX = event.clientX - dragRef.current.dx
-    const nextX = dragRef.current.x + deltaX
-    const nextY = dragRef.current.y + (event.clientY - dragRef.current.dy)
-    setCoverPos(clampCover(nextX, nextY))
+    const deltaY = event.clientY - dragRef.current.dy
+    dragRef.current.moved = Math.max(dragRef.current.moved, Math.hypot(deltaX, deltaY))
+    setCoverPos(clampCover(dragRef.current.x + deltaX, dragRef.current.y + deltaY))
     setTilt(Math.max(-9, Math.min(9, deltaX * 0.08)))
   }
   const onCoverPointerUp = () => {
+    const tapped = Boolean(dragRef.current && dragRef.current.moved < 8)
     dragRef.current = null
     setDragging(false)
     setTilt(0)
+    if (tapped) openSheet()
   }
 
   const unlockIfBlocked = () => {
@@ -156,7 +169,6 @@ export function CollectionPage({ onSearch }: { onSearch: () => void }) {
 
   return (
     <section className="collection" style={{ backgroundColor: bg }} onPointerDown={unlockIfBlocked}>
-      <p className="collection-brand">MUSIC ROAD / ARCHIVE</p>
       <div className="category-row">
         {CATEGORIES.map((item) => (
           <button
@@ -172,13 +184,17 @@ export function CollectionPage({ onSearch }: { onSearch: () => void }) {
 
       <div className="collection-tools">
         <button
-          className="text-btn"
+          className={`tick-icon ${state.soundOn ? 'on' : ''}`}
+          aria-label={state.soundOn ? '滴答声开' : '滴答声关'}
+          title={state.soundOn ? '滴答声开' : '滴答声关'}
           onClick={() => {
             void unlockAudio()
             setSoundOn(!state.soundOn)
           }}
         >
-          {state.soundOn ? '滴答声开' : '滴答声关'}
+          <i />
+          <i />
+          <i />
         </button>
         <button className="text-btn" onClick={onSearch}>我要推荐</button>
       </div>
@@ -198,21 +214,18 @@ export function CollectionPage({ onSearch }: { onSearch: () => void }) {
                 key={song.id}
                 song={song}
                 active={index === active}
-                rating={state.ratings[song.id]}
                 playing={player.songId === song.id && player.playing}
                 progress={index === active ? progress : 0}
-                roadLabel={roadOf(state.shareRoads[song.id]) ? `${roadOf(state.shareRoads[song.id])?.city} · ${roadOf(state.shareRoads[song.id])?.street}` : null}
-                reason={category === 'shared' ? state.shareReasons[song.id] : undefined}
                 rowRef={(node) => {
                   rowRefs.current[index] = node
                 }}
                 onFocus={() => {
+                  if (index === active) {
+                    openSheet()
+                    return
+                  }
                   setActive(index)
                   rowRefs.current[index]?.scrollIntoView({ block: 'center', behavior: 'smooth' })
-                }}
-                onDelete={() => deleteSong(category, song.id)}
-                onLocked={() => {
-                  if (state.ratings[song.id]) showToast('咱不回头')
                 }}
               />
             ))}
@@ -230,9 +243,53 @@ export function CollectionPage({ onSearch }: { onSearch: () => void }) {
               {artworkUrl ? <img src={artworkUrl} alt={`${current.title} 封面`} draggable={false} /> : null}
             </div>
           ) : null}
-          {sharedRoad ? <p className="share-road-tag">{sharedRoad.city} · {sharedRoad.street}</p> : null}
         </div>
       )}
+
+      {sheetOpen && current ? (
+        <div className="sheet-scrim" onClick={() => setSheetOpen(false)}>
+          <aside
+            className="collection-sheet"
+            role="dialog"
+            aria-label={`${current.title} 详情`}
+            onClick={(event) => event.stopPropagation()}
+          >
+            <div className="sheet-handle" aria-hidden="true" />
+            <header className="sheet-head">
+              <div>
+                <strong>{current.title}</strong>
+                <span>{current.artist}{sharedRoad ? ` · ${sharedRoad.city} · ${sharedRoad.street}` : ''}</span>
+              </div>
+              <button className="text-btn" onClick={() => setSheetOpen(false)}>关闭</button>
+            </header>
+            {shareReason ? (
+              <aside className="reason-card">
+                <p className="eyebrow">推荐理由</p>
+                {shareReason.text ? <p>{shareReason.text}</p> : null}
+                {shareReason.sketch ? <img src={shareReason.sketch} alt="手写推荐理由" /> : null}
+              </aside>
+            ) : null}
+            {ratingReason ? (
+              <aside className="reason-card rating-reason">
+                <p className="eyebrow">我的评价原因</p>
+                {ratingReason.text ? <p>{ratingReason.text}</p> : null}
+                {ratingReason.sketch ? <img src={ratingReason.sketch} alt="手写评价原因" /> : null}
+                {ratingReason.street ? <p className="reason-meta">{ratingReason.street} · {ratingReason.localTime}</p> : null}
+              </aside>
+            ) : null}
+            <BottleChain notes={bottleNotes} />
+            <button
+              className="ghost-btn sheet-delete"
+              onClick={() => {
+                deleteSong(category, current.id)
+                setSheetOpen(false)
+              }}
+            >
+              永久删除
+            </button>
+          </aside>
+        </div>
+      ) : null}
     </section>
   )
 }
@@ -240,62 +297,31 @@ export function CollectionPage({ onSearch }: { onSearch: () => void }) {
 function PlaylistRow({
   song,
   active,
-  rating,
   playing,
   progress,
-  roadLabel,
-  reason,
   rowRef,
   onFocus,
-  onDelete,
-  onLocked,
 }: {
   song: Song
   active: boolean
-  rating?: 'hang' | 'la'
   playing: boolean
   progress: number
-  roadLabel: string | null
-  reason?: { text: string; sketch: string | null }
   rowRef: (node: HTMLButtonElement | null) => void
   onFocus: () => void
-  onDelete: () => void
-  onLocked: () => void
 }) {
   return (
     <article className={`playlist-row ${active ? 'on' : ''} ${playing ? 'is-playing' : ''}`}>
       <button className="playlist-main" ref={rowRef} onClick={onFocus}>
-        <strong>
-          {active ? <i className={`dwell-dot ${playing ? 'on' : ''}`} aria-hidden="true" /> : null}
-          {song.title}
-        </strong>
-        <span>{song.artist}{roadLabel ? ` · ${roadLabel}` : ''}</span>
+        <strong>{song.title}</strong>
+        <span>{song.artist}</span>
       </button>
       {active ? (
         <div className={`dwell-live ${playing ? 'on' : ''}`} aria-hidden="true">
-          <span className="dwell-eq">
-            <i />
-            <i />
-            <i />
-          </span>
           <span className="dwell-progress">
             <b style={{ width: `${progress * 100}%` }} />
           </span>
         </div>
       ) : null}
-      {active && reason ? (
-        <aside className="reason-card reason-inline">
-          <p className="eyebrow">推荐理由</p>
-          {reason.text ? <p>{reason.text}</p> : null}
-          {reason.sketch ? <img src={reason.sketch} alt="手写推荐理由" /> : null}
-        </aside>
-      ) : null}
-      <div className="playlist-actions">
-        {rating ? (
-          <button className="badge" onClick={onLocked}>{rating === 'hang' ? '夯' : '拉'}</button>
-        ) : null}
-        <button className="mini-btn" onClick={onDelete}>删除</button>
-      </div>
     </article>
   )
 }
