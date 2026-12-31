@@ -125,6 +125,7 @@ function Shell({
               <LocalClock />
               <div className="ticket" title="点评券">
                 <span>券</span>
+                <i className="ticket-tear" aria-hidden="true" />
                 <strong>{String(state.tickets).padStart(2, '0')}</strong>
               </div>
             </div>
