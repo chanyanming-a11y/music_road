@@ -150,7 +150,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     }
     stateRef.current = next
     setState(next)
-    showToast(rating === 'hang' ? '已封存：夯。漂流瓶继续往下传。' : '已封存：拉。漂流瓶继续往下传。')
+    showToast('已封存你的评价')
     return true
   }
 
@@ -188,7 +188,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       const text = reason.text.trim().slice(0, 280)
       const sketch = safeSketchDataUrl(reason.sketch)
       if (!text && !sketch) {
-        showToast('先留一句话，或画几笔，再放进漂流瓶。')
+        showToast('先留一句话，或画几笔，再封存评价。')
         return false
       }
       return sealIntoState(songId, rating, {

@@ -59,7 +59,7 @@ export function RateComposer({ verdict, onSeal }: RateComposerProps) {
 
   const seal = () => {
     if (!text.trim() && !sketch) {
-      setHint('先留一句话，或画几笔，再放进漂流瓶。')
+      setHint('先留一句话，或画几笔，再封存评价。')
       return
     }
     setHint('')
@@ -74,7 +74,7 @@ export function RateComposer({ verdict, onSeal }: RateComposerProps) {
         <textarea
           value={text}
           onChange={(event) => setText(event.target.value.slice(0, 280))}
-          placeholder={verdict === 'hang' ? '为什么给它点「夯」？留一句话放进漂流瓶…' : '为什么给它点「拉」？留一句话放进漂流瓶…'}
+          placeholder={verdict === 'hang' ? '为什么给它点「夯」？留下一句评价…' : '为什么给它点「拉」？留下一句评价…'}
           rows={3}
         />
       </label>
@@ -106,7 +106,7 @@ export function RateComposer({ verdict, onSeal }: RateComposerProps) {
       {sketchOpen ? <SketchPad onChange={setSketch} /> : null}
       {hint ? <p className="composer-hint">{hint}</p> : null}
       <button type="button" className="solid-btn composer-seal" onClick={seal}>
-        封存评价 · 放入漂流瓶
+        封存评价
       </button>
       <p className="hint">封存后会记下「{label}」，并不能再改。</p>
     </section>

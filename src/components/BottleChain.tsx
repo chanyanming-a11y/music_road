@@ -9,14 +9,14 @@ interface BottleChainProps {
   title?: string
 }
 
-export function BottleChain({ notes, compact = false, title = '漂流瓶记录' }: BottleChainProps) {
+export function BottleChain({ notes, compact = false, title = '沿途评价' }: BottleChainProps) {
   const [open, setOpen] = useState(!compact)
   if (notes.length === 0) return null
 
   if (compact && !open) {
     return (
       <button type="button" className="bottle-glimpse" onClick={() => setOpen(true)}>
-        漂流瓶 · {notes.length} 条评价
+        沿途评价 · {notes.length} 条
       </button>
     )
   }
