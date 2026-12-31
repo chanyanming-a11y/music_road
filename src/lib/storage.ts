@@ -69,7 +69,7 @@ function sanitizeSong(value: unknown): Song | null {
   const artworkUrl = safeHttpsUrl(song.artworkUrl)
   if (!previewUrl || !artworkUrl) return null
   const trackId = typeof song.trackId === 'number' && Number.isFinite(song.trackId) ? song.trackId : 0
-  const bgColor = typeof song.bgColor === 'string' && /^#[0-9a-fA-F]{3,8}$/.test(song.bgColor) ? song.bgColor : '#C5CDD6'
+  const bgColor = typeof song.bgColor === 'string' && /^#[0-9a-fA-F]{3,8}$/.test(song.bgColor) ? song.bgColor : '#4A6480'
   return {
     id: song.id,
     trackId,

@@ -40,6 +40,12 @@
   --glass-bevel: inset 0 -1px 1px rgba(0, 0, 0, 0.06);
   --glass-shadow: 0 10px 24px rgba(15, 18, 24, 0.1);
   --glass-blur: blur(16px) saturate(160%);
+  --overlay-bg: rgba(255, 255, 255, 0.92);
+  --overlay-border: rgba(255, 255, 255, 0.9);
+  --overlay-rim: inset 0 1px 0 rgba(255, 255, 255, 0.96);
+  --overlay-bevel: inset 0 -1px 1px rgba(0, 0, 0, 0.06);
+  --overlay-shadow: 0 16px 36px rgba(15, 18, 24, 0.16), 0 2px 8px rgba(15, 18, 24, 0.08);
+  --overlay-blur: blur(24px) saturate(160%);
   --lens: rgba(200, 255, 0, 0.72);
   --lens-ink: #0D0D0D;
   --radius: 14px;
@@ -75,6 +81,12 @@
   --glass-bevel: inset 0 -1px 1px rgba(0, 0, 0, 0.35);
   --glass-shadow: 0 12px 28px rgba(0, 0, 0, 0.34);
   --glass-blur: blur(16px) saturate(160%);
+  --overlay-bg: rgba(16, 16, 20, 0.92);
+  --overlay-border: rgba(255, 255, 255, 0.22);
+  --overlay-rim: inset 0 1px 0 rgba(255, 255, 255, 0.28);
+  --overlay-bevel: inset 0 -1px 1px rgba(0, 0, 0, 0.4);
+  --overlay-shadow: 0 18px 42px rgba(0, 0, 0, 0.55), 0 2px 10px rgba(0, 0, 0, 0.32);
+  --overlay-blur: blur(24px) saturate(150%);
   --lens: rgba(0, 240, 181, 0.7);
   --lens-ink: #0B0B0D;
   --radius: 14px;
@@ -106,6 +118,12 @@
   --glass-bevel: inset 0 -1px 1px rgba(0, 0, 0, 0.06);
   --glass-shadow: 0 10px 24px rgba(17, 17, 17, 0.1);
   --glass-blur: blur(16px) saturate(160%);
+  --overlay-bg: rgba(250, 250, 250, 0.93);
+  --overlay-border: rgba(255, 255, 255, 0.9);
+  --overlay-rim: inset 0 1px 0 rgba(255, 255, 255, 0.96);
+  --overlay-bevel: inset 0 -1px 1px rgba(0, 0, 0, 0.06);
+  --overlay-shadow: 0 16px 36px rgba(17, 17, 17, 0.16), 0 2px 8px rgba(17, 17, 17, 0.08);
+  --overlay-blur: blur(24px) saturate(160%);
   --lens: rgba(17, 17, 17, 0.78);
   --lens-ink: #F7F7F5;
   --radius: 14px;
@@ -137,6 +155,12 @@
   --glass-bevel: inset 0 -1px 1px rgba(0, 0, 0, 0.06);
   --glass-shadow: 0 10px 24px rgba(28, 40, 56, 0.1);
   --glass-blur: blur(16px) saturate(160%);
+  --overlay-bg: rgba(244, 246, 244, 0.93);
+  --overlay-border: rgba(255, 255, 255, 0.88);
+  --overlay-rim: inset 0 1px 0 rgba(255, 255, 255, 0.96);
+  --overlay-bevel: inset 0 -1px 1px rgba(0, 0, 0, 0.06);
+  --overlay-shadow: 0 16px 36px rgba(28, 40, 56, 0.16), 0 2px 8px rgba(28, 40, 56, 0.08);
+  --overlay-blur: blur(24px) saturate(160%);
   --lens: rgba(29, 78, 216, 0.78);
   --lens-ink: #F8FAFC;
   --radius: 14px;
@@ -168,6 +192,12 @@
   --glass-bevel: inset 0 -1px 1px rgba(0, 0, 0, 0.35);
   --glass-shadow: 0 12px 28px rgba(4, 8, 16, 0.36);
   --glass-blur: blur(16px) saturate(160%);
+  --overlay-bg: rgba(18, 24, 38, 0.92);
+  --overlay-border: rgba(255, 255, 255, 0.22);
+  --overlay-rim: inset 0 1px 0 rgba(255, 255, 255, 0.26);
+  --overlay-bevel: inset 0 -1px 1px rgba(0, 0, 0, 0.4);
+  --overlay-shadow: 0 18px 42px rgba(4, 8, 16, 0.56), 0 2px 10px rgba(4, 8, 16, 0.34);
+  --overlay-blur: blur(24px) saturate(150%);
   --lens: rgba(103, 232, 249, 0.72);
   --lens-ink: #121826;
   --radius: 14px;
@@ -372,13 +402,13 @@ img { max-width: 100%; display: block; }
   z-index: 12;
   min-width: 214px;
   padding: 10px 12px;
-  border: 1px solid var(--glass-border);
+  border: 1px solid var(--overlay-border);
   border-radius: 14px;
-  background: var(--glass-bg-strong);
+  background: var(--overlay-bg);
   color: var(--ink);
-  backdrop-filter: var(--glass-blur);
-  -webkit-backdrop-filter: var(--glass-blur);
-  box-shadow: var(--glass-rim), var(--glass-bevel), var(--glass-shadow);
+  backdrop-filter: var(--overlay-blur);
+  -webkit-backdrop-filter: var(--overlay-blur);
+  box-shadow: var(--overlay-rim), var(--overlay-bevel), var(--overlay-shadow);
 }
 .rule-pop p {
   margin: 0;
@@ -435,7 +465,7 @@ img { max-width: 100%; display: block; }
   height: auto;
   min-height: 0;
 }
-.street { position: relative; }
+.street { position: relative; padding-bottom: 12px; }
 .detail > *,
 .search-sheet > * {
   flex-shrink: 0;
@@ -625,12 +655,12 @@ img { max-width: 100%; display: block; }
 .road-callout {
   margin: 0 12px 8px;
   padding: 8px 10px 10px;
-  border: 1px solid var(--glass-border);
+  border: 1px solid var(--overlay-border);
   border-radius: 16px;
-  background: var(--glass-bg);
-  backdrop-filter: var(--glass-blur);
-  -webkit-backdrop-filter: var(--glass-blur);
-  box-shadow: var(--glass-rim), var(--glass-bevel), var(--glass-shadow);
+  background: var(--overlay-bg);
+  backdrop-filter: var(--overlay-blur);
+  -webkit-backdrop-filter: var(--overlay-blur);
+  box-shadow: var(--overlay-rim), var(--overlay-bevel), var(--overlay-shadow);
   animation: rise 0.35s cubic-bezier(0.2, 0.9, 0.2, 1);
   flex: 0 0 auto;
 }
@@ -645,6 +675,11 @@ img { max-width: 100%; display: block; }
   bottom: auto;
   z-index: 3;
   text-align: center;
+  background: var(--overlay-bg);
+  border-color: var(--overlay-border);
+  backdrop-filter: var(--overlay-blur);
+  -webkit-backdrop-filter: var(--overlay-blur);
+  box-shadow: var(--overlay-rim), var(--overlay-bevel), var(--overlay-shadow);
 }
 
 .pat-ripple {
@@ -671,16 +706,16 @@ img { max-width: 100%; display: block; }
   position: absolute;
   left: 12px;
   right: 12px;
-  bottom: 12px;
+  bottom: 16px;
   z-index: 5;
-  padding: 14px 14px 12px;
-  background: var(--glass-bg-strong);
-  border: 1px solid var(--glass-border);
+  padding: 10px 12px 10px;
+  background: var(--overlay-bg);
+  border: 1px solid var(--overlay-border);
   border-radius: 16px;
-  backdrop-filter: var(--glass-blur);
-  -webkit-backdrop-filter: var(--glass-blur);
-  box-shadow: var(--glass-rim), var(--glass-bevel), var(--glass-shadow);
-  max-height: calc(100% - 24px);
+  backdrop-filter: var(--overlay-blur);
+  -webkit-backdrop-filter: var(--overlay-blur);
+  box-shadow: var(--overlay-rim), var(--overlay-bevel), var(--overlay-shadow);
+  max-height: calc(100% - 28px);
   overflow: auto;
   animation: rise 0.38s cubic-bezier(0.18, 1.2, 0.32, 1);
 }
@@ -689,8 +724,13 @@ img { max-width: 100%; display: block; }
 .greet-actions .text-btn {
   flex: 0 1 auto;
 }
-.greet-card h2 { margin: 6px 0; font-size: 20px; }
-.greet-card p { margin: 0 0 6px; }
+.greet-card h2 { margin: 4px 0; font-size: 18px; line-height: 1.25; }
+.greet-card p { margin: 0 0 4px; }
+.greet-card .note { line-height: 1.4; }
+.greet-card .gate { margin: 4px 0 0; }
+.greet-actions { margin-top: 6px; gap: 6px; }
+.greet-actions .solid-btn,
+.greet-actions .ghost-btn { padding: 7px 10px; }
 .greet-counts {
   font-family: var(--font-mono);
   font-size: 12px;
@@ -927,8 +967,13 @@ img { max-width: 100%; display: block; }
   border-color: var(--glass-border);
 }
 
-.collection { transition: background-color 0.45s ease; background: transparent; position: relative; }
-.app-frame { transition: background-color 0.45s ease; }
+.collection,
+.recommend-sheet {
+  transition: background-color 450ms cubic-bezier(0.22, 1, 0.36, 1), color 450ms cubic-bezier(0.22, 1, 0.36, 1);
+  background: transparent;
+  position: relative;
+}
+.app-frame { transition: background-color 450ms cubic-bezier(0.22, 1, 0.36, 1), color 450ms cubic-bezier(0.22, 1, 0.36, 1); }
 .collection-tools { justify-content: space-between; padding: 2px 16px 4px; }
 .tick-icon {
   width: 22px;
@@ -1109,7 +1154,9 @@ img { max-width: 100%; display: block; }
   animation: pulse 0.7s ease-in-out infinite;
 }
 
-.recommend-sheet,
+.recommend-sheet {
+  background: transparent;
+}
 .recommend-composer {
   background: var(--paper);
 }
@@ -1391,13 +1438,13 @@ img { max-width: 100%; display: block; }
   max-height: min(78%, 560px);
   overflow: auto;
   padding: 8px 16px 18px;
-  background: var(--glass-bg-strong);
+  background: var(--overlay-bg);
   color: var(--ink);
-  border-top: 1px solid var(--glass-border);
+  border-top: 1px solid var(--overlay-border);
   border-radius: 20px 20px 0 0;
-  backdrop-filter: var(--glass-blur);
-  -webkit-backdrop-filter: var(--glass-blur);
-  box-shadow: var(--glass-rim), var(--glass-bevel), var(--glass-shadow);
+  backdrop-filter: var(--overlay-blur);
+  -webkit-backdrop-filter: var(--overlay-blur);
+  box-shadow: var(--overlay-rim), var(--overlay-bevel), var(--overlay-shadow);
   animation: rise 0.28s cubic-bezier(0.2, 0.9, 0.2, 1);
 }
 .sheet-handle {

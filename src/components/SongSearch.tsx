@@ -4,7 +4,7 @@ import { previewPlayer } from '../lib/player'
 import { safeHttpsUrl } from '../lib/safeUrl'
 import { playTick, unlockAudio } from '../lib/sound'
 import { usePlayer } from '../lib/usePlayer'
-import { themePaper, themeWash } from '../lib/wash'
+import { useCoverWash } from '../lib/useCoverWash'
 import { useApp } from '../state/AppState'
 import { useTheme } from '../state/ThemeState'
 import type { Song } from '../types'
@@ -43,7 +43,8 @@ export function SongSearch({ onClose }: SongSearchProps) {
   const [dragging, setDragging] = useState(false)
 
   const current = results[Math.min(active, Math.max(0, results.length - 1))]
-  const bg = current ? themeWash(current.bgColor, theme) : themePaper(theme)
+  const wash = useCoverWash(current?.bgColor ?? null, theme, !composing)
+  const bg = wash.bg
   const artworkUrl = current ? safeHttpsUrl(current.artworkUrl) : null
   const playingCurrent = Boolean(current && player.songId === current.id && player.playing)
   const progress = playingCurrent && player.duration > 0 ? Math.min(1, player.current / player.duration) : 0
@@ -93,15 +94,6 @@ export function SongSearch({ onClose }: SongSearchProps) {
     setTilt(0)
     scrollerRef.current?.scrollTo({ top: 0 })
   }, [results])
-
-  useEffect(() => {
-    const frame = document.querySelector('.app-frame')
-    if (!(frame instanceof HTMLElement)) return
-    frame.style.backgroundColor = bg
-    return () => {
-      frame.style.backgroundColor = ''
-    }
-  }, [bg])
 
   useEffect(() => () => {
     recognitionRef.current?.abort()
