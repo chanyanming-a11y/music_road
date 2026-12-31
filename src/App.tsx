@@ -26,6 +26,7 @@ function Shell({
   const [detailId, setDetailId] = useState<string | null>(null)
   const [searchOpen, setSearchOpen] = useState(false)
   const [gate, setGate] = useState<'pending' | 'no-ticket' | null>(null)
+  const [rulesOpen, setRulesOpen] = useState(false)
 
   const activeRoad = roadOf(state.activeRoadId)
   const streetPeople = useMemo(
@@ -123,10 +124,26 @@ function Shell({
             </div>
             <div className="topbar-tools">
               <LocalClock />
-              <div className="ticket" title="点评券">
-                <span>券</span>
-                <i className="ticket-tear" aria-hidden="true" />
-                <strong>{String(state.tickets).padStart(2, '0')}</strong>
+              <div className="ticket-wrap">
+                <button
+                  type="button"
+                  className="ticket"
+                  title="点评券"
+                  aria-expanded={rulesOpen}
+                  aria-label={`点评券 ${String(state.tickets).padStart(2, '0')}，查看规则`}
+                  onClick={() => setRulesOpen((open) => !open)}
+                >
+                  <span>券</span>
+                  <i className="ticket-tear" aria-hidden="true" />
+                  <strong>{String(state.tickets).padStart(2, '0')}</strong>
+                </button>
+                {rulesOpen ? (
+                  <aside className="rule-pop" role="dialog" aria-label="听歌规则">
+                    <p>拍路人听歌 · -1 券</p>
+                    <p>评完夯 / 拉 · 解锁下一首</p>
+                    <p>推荐一首歌 · +1 券</p>
+                  </aside>
+                ) : null}
               </div>
             </div>
           </header>

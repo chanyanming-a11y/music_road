@@ -187,7 +187,7 @@ export function SongDetail({ person, onBack, onSearch }: SongDetailProps) {
         {player.usingFallback && player.songId === song.id ? <p className="hint">外链试听未就绪，已改用店内节拍。</p> : null}
       </div>
 
-      <BottleChain notes={bottleNotes} />
+      <BottleChain notes={bottleNotes} compact />
 
       <div className={`rate-row ${shake ? 'shake' : ''}`}>
         <button className={`rate hang ${chosen === 'hang' ? 'locked' : ''}`} onClick={() => rate('hang')}>

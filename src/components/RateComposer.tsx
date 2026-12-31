@@ -70,7 +70,7 @@ export function RateComposer({ verdict, onSeal }: RateComposerProps) {
     <section className="rate-composer" aria-label="写下你的评价原因">
       <p className="eyebrow">写下你的评价原因</p>
       <label className="composer-field">
-        <span>文案</span>
+        <span className="sr-only">文案</span>
         <textarea
           value={text}
           onChange={(event) => setText(event.target.value.slice(0, 280))}
@@ -78,36 +78,45 @@ export function RateComposer({ verdict, onSeal }: RateComposerProps) {
           rows={3}
         />
       </label>
-      <div className="composer-voice">
+      {sketchOpen ? <SketchPad onChange={setSketch} /> : null}
+      {listening ? (
+        <div className="recording">
+          <span className="listen-bars" aria-hidden="true">
+            {Array.from({ length: 9 }, (_, i) => <i key={i} style={{ animationDelay: `${i * 0.08}s` }} />)}
+          </span>
+          正在听你说评价原因
+        </div>
+      ) : null}
+      {voiceNote ? <p className="hint">{voiceNote}</p> : null}
+      {hint ? <p className="composer-hint">{hint}</p> : null}
+      <div className="composer-bar">
         <button
           type="button"
-          className={`voice-btn ${listening ? 'on' : ''}`}
+          className={`icon-btn ${listening ? 'on' : ''}`}
+          aria-label={listening ? '停止语音写入' : '语音写入'}
           onClick={listening ? () => recognitionRef.current?.stop() : startVoice}
         >
-          {listening ? '聆听中' : '语音写入'}
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <rect x="9" y="3.5" width="6" height="10" rx="3" />
+            <path d="M6.5 11.5a5.5 5.5 0 0 0 11 0" />
+            <path d="M12 17v3.5" />
+          </svg>
         </button>
-        {listening ? (
-          <div className="recording">
-            <span className="listen-bars" aria-hidden="true">
-              {Array.from({ length: 9 }, (_, i) => <i key={i} style={{ animationDelay: `${i * 0.08}s` }} />)}
-            </span>
-            正在听你说评价原因
-          </div>
-        ) : null}
+        <button
+          type="button"
+          className={`icon-btn ${sketchOpen ? 'on' : ''}`}
+          aria-label={sketchOpen ? '收起手写笔画' : '手写笔画'}
+          onClick={() => setSketchOpen((open) => !open)}
+        >
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M4 20l4.2-1.1L19 8.1 15.9 5 5.1 15.8 4 20z" />
+            <path d="M13.8 7.1l3.1 3.1" />
+          </svg>
+        </button>
+        <button type="button" className="solid-btn composer-seal" onClick={seal}>
+          封存评价
+        </button>
       </div>
-      {voiceNote ? <p className="hint">{voiceNote}</p> : null}
-      <button
-        type="button"
-        className={`mini-btn sketch-toggle ${sketchOpen ? 'on' : ''}`}
-        onClick={() => setSketchOpen((open) => !open)}
-      >
-        {sketchOpen ? '收起手写笔画' : '可选手写笔画'}
-      </button>
-      {sketchOpen ? <SketchPad onChange={setSketch} /> : null}
-      {hint ? <p className="composer-hint">{hint}</p> : null}
-      <button type="button" className="solid-btn composer-seal" onClick={seal}>
-        封存评价
-      </button>
       <p className="hint">封存后会记下「{label}」，并不能再改。</p>
     </section>
   )
