@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useCallback, useMemo, useState } from 'react'
 import { CollectionPage } from './components/CollectionPage'
 import { GlobeView } from './components/GlobeView'
 import { LocalClock } from './components/LocalClock'
@@ -46,7 +46,7 @@ function Shell({
     setStopped(person)
   }
 
-  const enterRoad = (road: Road) => {
+  const enterRoad = useCallback((road: Road) => {
     previewPlayer.pause()
     setActiveRoad(road.id)
     onFocusedRoadId(road.id)
@@ -55,7 +55,11 @@ function Shell({
     setGate(null)
     setTab('street')
     setSearchOpen(false)
-  }
+  }, [onFocusedRoadId, setActiveRoad])
+
+  const focusRoad = useCallback((road: Road) => {
+    onFocusedRoadId(road.id)
+  }, [onFocusedRoadId])
 
   const leaveRoad = () => {
     previewPlayer.pause()
@@ -184,7 +188,7 @@ function Shell({
                 ) : null}
                 <GlobeView
                   focusedId={focusedRoadId}
-                  onFocus={(road) => onFocusedRoadId(road.id)}
+                  onFocus={focusRoad}
                   onEnter={enterRoad}
                 />
               </div>

@@ -1,5 +1,5 @@
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
-import { roadOf, ROADS, type Road } from '../data/roads'
+import { atlasRoads, roadOf, ROADS, type Road } from '../data/roads'
 import { readClock, type LocalClock } from '../lib/localTime'
 import { applyTheme, clearStoredTheme, type ThemeId } from '../lib/theme'
 
@@ -14,7 +14,7 @@ const ThemeContext = createContext<ThemeContextValue | null>(null)
 
 function clocksAt(date: Date) {
   const clocks: Record<string, LocalClock> = {}
-  for (const road of ROADS) clocks[road.id] = readClock(road.timezone, date)
+  for (const road of atlasRoads()) clocks[road.id] = readClock(road.timezone, date)
   return clocks
 }
 

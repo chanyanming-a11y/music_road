@@ -37,6 +37,12 @@ export interface LandDot {
   lon: number
 }
 
+export interface LandVec {
+  x: number
+  y: number
+  z: number
+}
+
 export function buildLandDots(step = 2.4): LandDot[] {
   const dots: LandDot[] = []
   for (let lat = -56; lat <= 78; lat += step) {
@@ -47,3 +53,19 @@ export function buildLandDots(step = 2.4): LandDot[] {
   }
   return dots
 }
+
+export function buildLandVectors(step = 2.4): LandVec[] {
+  return buildLandDots(step).map((dot) => {
+    const phi = (dot.lat * Math.PI) / 180
+    const lambda = (dot.lon * Math.PI) / 180
+    const c = Math.cos(phi)
+    return {
+      x: c * Math.sin(lambda),
+      y: Math.sin(phi),
+      z: c * Math.cos(lambda),
+    }
+  })
+}
+
+export const COARSE_LAND_VECTORS = buildLandVectors(2.35)
+export const FINE_LAND_VECTORS = buildLandVectors(1.28)
