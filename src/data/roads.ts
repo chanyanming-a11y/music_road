@@ -1,4 +1,4 @@
-import { angularDistanceDeg, isLiveRoadId, makeLiveRoad, parseLiveRoadId } from '../lib/geo'
+import { angularDistanceDeg, isLiveRoadId, makeLiveRoad, parseLiveRoadId, regionLabelEn } from '../lib/geo'
 
 export type RoadRegion = 'asia' | 'europe' | 'americas' | 'afroceania'
 export type RoadKind = 'curated' | 'live'
@@ -6,6 +6,7 @@ export type RoadKind = 'curated' | 'live'
 export interface Road {
   id: string
   city: string
+  cityZh: string
   street: string
   lat: number
   lon: number
@@ -37,6 +38,7 @@ export const ROADS: Road[] = [
   curated({
     id: 'tokyo-shimokita',
     city: 'TOKYO',
+    cityZh: '东京',
     street: '下北泽',
     lat: 35.661,
     lon: 139.668,
@@ -51,6 +53,7 @@ export const ROADS: Road[] = [
   curated({
     id: 'berlin-kreuzberg',
     city: 'BERLIN',
+    cityZh: '柏林',
     street: 'Kreuzberg',
     lat: 52.499,
     lon: 13.403,
@@ -65,6 +68,7 @@ export const ROADS: Road[] = [
   curated({
     id: 'shanghai-julu',
     city: 'SHANGHAI',
+    cityZh: '上海',
     street: '巨鹿路',
     lat: 31.221,
     lon: 121.455,
@@ -79,6 +83,7 @@ export const ROADS: Road[] = [
   curated({
     id: 'london-soho',
     city: 'LONDON',
+    cityZh: '伦敦',
     street: 'Soho',
     lat: 51.513,
     lon: -0.136,
@@ -93,6 +98,7 @@ export const ROADS: Road[] = [
   curated({
     id: 'nyc-williamsburg',
     city: 'NEW YORK',
+    cityZh: '纽约',
     street: 'Williamsburg',
     lat: 40.714,
     lon: -73.961,
@@ -107,6 +113,7 @@ export const ROADS: Road[] = [
   curated({
     id: 'kyoto-kiyamachi',
     city: 'KYOTO',
+    cityZh: '京都',
     street: '木屋町',
     lat: 35.004,
     lon: 135.771,
@@ -120,6 +127,7 @@ export const ROADS: Road[] = [
   curated({
     id: 'osaka-amerikamura',
     city: 'OSAKA',
+    cityZh: '大阪',
     street: '美国村',
     lat: 34.672,
     lon: 135.498,
@@ -133,6 +141,7 @@ export const ROADS: Road[] = [
   curated({
     id: 'beijing-gulou',
     city: 'BEIJING',
+    cityZh: '北京',
     street: '鼓楼',
     lat: 39.941,
     lon: 116.396,
@@ -147,6 +156,7 @@ export const ROADS: Road[] = [
   curated({
     id: 'chengdu-yulin',
     city: 'CHENGDU',
+    cityZh: '成都',
     street: '玉林路',
     lat: 30.63,
     lon: 104.062,
@@ -160,6 +170,7 @@ export const ROADS: Road[] = [
   curated({
     id: 'shenzhen-oct',
     city: 'SHENZHEN',
+    cityZh: '深圳',
     street: '华侨城',
     lat: 22.537,
     lon: 113.98,
@@ -173,6 +184,7 @@ export const ROADS: Road[] = [
   curated({
     id: 'hongkong-central',
     city: 'HONG KONG',
+    cityZh: '香港',
     street: '中环',
     lat: 22.282,
     lon: 114.158,
@@ -187,6 +199,7 @@ export const ROADS: Road[] = [
   curated({
     id: 'taipei-shida',
     city: 'TAIPEI',
+    cityZh: '台北',
     street: '师大路',
     lat: 25.026,
     lon: 121.529,
@@ -200,6 +213,7 @@ export const ROADS: Road[] = [
   curated({
     id: 'seoul-hongdae',
     city: 'SEOUL',
+    cityZh: '首尔',
     street: '弘大',
     lat: 37.556,
     lon: 126.924,
@@ -214,6 +228,7 @@ export const ROADS: Road[] = [
   curated({
     id: 'singapore-haji',
     city: 'SINGAPORE',
+    cityZh: '新加坡',
     street: '哈芝巷',
     lat: 1.301,
     lon: 103.859,
@@ -228,6 +243,7 @@ export const ROADS: Road[] = [
   curated({
     id: 'bangkok-thonglor',
     city: 'BANGKOK',
+    cityZh: '曼谷',
     street: '通罗',
     lat: 13.73,
     lon: 100.582,
@@ -241,6 +257,7 @@ export const ROADS: Road[] = [
   curated({
     id: 'mumbai-bandra',
     city: 'MUMBAI',
+    cityZh: '孟买',
     street: '班德拉',
     lat: 19.06,
     lon: 72.836,
@@ -255,6 +272,7 @@ export const ROADS: Road[] = [
   curated({
     id: 'istanbul-beyoglu',
     city: 'ISTANBUL',
+    cityZh: '伊斯坦布尔',
     street: '贝伊奥卢',
     lat: 41.033,
     lon: 28.977,
@@ -269,6 +287,7 @@ export const ROADS: Road[] = [
   curated({
     id: 'paris-marais',
     city: 'PARIS',
+    cityZh: '巴黎',
     street: '玛黑区',
     lat: 48.857,
     lon: 2.362,
@@ -283,6 +302,7 @@ export const ROADS: Road[] = [
   curated({
     id: 'amsterdam-jordaan',
     city: 'AMSTERDAM',
+    cityZh: '阿姆斯特丹',
     street: 'Jordaan',
     lat: 52.374,
     lon: 4.881,
@@ -296,6 +316,7 @@ export const ROADS: Road[] = [
   curated({
     id: 'barcelona-born',
     city: 'BARCELONA',
+    cityZh: '巴塞罗那',
     street: 'El Born',
     lat: 41.385,
     lon: 2.183,
@@ -309,6 +330,7 @@ export const ROADS: Road[] = [
   curated({
     id: 'stockholm-sodermalm',
     city: 'STOCKHOLM',
+    cityZh: '斯德哥尔摩',
     street: 'Södermalm',
     lat: 59.314,
     lon: 18.075,
@@ -322,6 +344,7 @@ export const ROADS: Road[] = [
   curated({
     id: 'reykjavik-laugavegur',
     city: 'REYKJAVIK',
+    cityZh: '雷克雅未克',
     street: 'Laugavegur',
     lat: 64.144,
     lon: -21.927,
@@ -335,6 +358,7 @@ export const ROADS: Road[] = [
   curated({
     id: 'cairo-zamalek',
     city: 'CAIRO',
+    cityZh: '开罗',
     street: 'Zamalek',
     lat: 30.062,
     lon: 31.22,
@@ -349,6 +373,7 @@ export const ROADS: Road[] = [
   curated({
     id: 'lagos-victoria',
     city: 'LAGOS',
+    cityZh: '拉各斯',
     street: 'Victoria Island',
     lat: 6.428,
     lon: 3.422,
@@ -363,6 +388,7 @@ export const ROADS: Road[] = [
   curated({
     id: 'capetown-long',
     city: 'CAPE TOWN',
+    cityZh: '开普敦',
     street: 'Long Street',
     lat: -33.922,
     lon: 18.419,
@@ -377,6 +403,7 @@ export const ROADS: Road[] = [
   curated({
     id: 'la-silverlake',
     city: 'LOS ANGELES',
+    cityZh: '洛杉矶',
     street: 'Silver Lake',
     lat: 34.087,
     lon: -118.27,
@@ -391,6 +418,7 @@ export const ROADS: Road[] = [
   curated({
     id: 'chicago-wicker',
     city: 'CHICAGO',
+    cityZh: '芝加哥',
     street: 'Wicker Park',
     lat: 41.908,
     lon: -87.677,
@@ -404,6 +432,7 @@ export const ROADS: Road[] = [
   curated({
     id: 'mexicocity-roma',
     city: 'MEXICO CITY',
+    cityZh: '墨西哥城',
     street: 'Roma Norte',
     lat: 19.419,
     lon: -99.162,
@@ -418,6 +447,7 @@ export const ROADS: Road[] = [
   curated({
     id: 'saopaulo-madalena',
     city: 'SÃO PAULO',
+    cityZh: '圣保罗',
     street: 'Vila Madalena',
     lat: -23.554,
     lon: -46.69,
@@ -432,6 +462,7 @@ export const ROADS: Road[] = [
   curated({
     id: 'buenosaires-palermo',
     city: 'BUENOS AIRES',
+    cityZh: '布宜诺斯艾利斯',
     street: 'Palermo',
     lat: -34.58,
     lon: -58.43,
@@ -445,6 +476,7 @@ export const ROADS: Road[] = [
   curated({
     id: 'sydney-newtown',
     city: 'SYDNEY',
+    cityZh: '悉尼',
     street: 'Newtown',
     lat: -33.898,
     lon: 151.179,
@@ -459,6 +491,7 @@ export const ROADS: Road[] = [
   curated({
     id: 'melbourne-fitzroy',
     city: 'MELBOURNE',
+    cityZh: '墨尔本',
     street: 'Fitzroy',
     lat: -37.8,
     lon: 144.978,
@@ -530,6 +563,14 @@ export function nearestCuratedRoad(lat: number, lon: number, maxDeg = 8): Road |
     }
   }
   return best
+}
+
+export function globePlaceLabel(road: Pick<Road, 'kind' | 'city' | 'cityZh' | 'regionLabel'>) {
+  if (road.kind === 'live') {
+    const zh = road.cityZh || road.regionLabel || road.city
+    return `${zh} ${regionLabelEn(zh)}`
+  }
+  return `${road.cityZh} ${road.city}`
 }
 
 export function formatCoord(road: Road) {

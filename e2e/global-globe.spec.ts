@@ -94,6 +94,66 @@ test.describe('Global Earth atlas', () => {
     await expect(page.locator('.street-meta')).toContainText(/°[NS]\s+[0-9.]+°[EW]/)
   })
 
+  test('globe canvas labels show bilingual place names without local time', async ({ page }) => {
+    await openApp(page)
+    await expect(page.locator('.local-clock')).toContainText('08:00')
+    await expect(page.locator('.local-clock')).toContainText('清晨')
+
+    const canvas = page.locator('.globe-canvas')
+    await expect(canvas).toBeVisible()
+    await expect
+      .poll(async () => canvas.getAttribute('data-globe-labels'))
+      .toMatch(/东京 TOKYO/)
+
+    const curatedLabels = (await canvas.getAttribute('data-globe-labels')) ?? ''
+    expect(curatedLabels).not.toMatch(/\d{2}:\d{2}/)
+    expect(curatedLabels).not.toMatch(/清晨|中午|下午|傍晚|夜晚/)
+    expect(
+      curatedLabels.split('|').every((label) => /[\u4e00-\u9fff]/.test(label) && /[A-Za-zÀ-ÿ]/.test(label)),
+    ).toBeTruthy()
+
+    await page.getByRole('button', { name: '放大' }).click()
+    await page.getByRole('button', { name: '放大' }).click()
+    await expect
+      .poll(async () => canvas.getAttribute('data-globe-labels'))
+      .toMatch(/东京 TOKYO/)
+    const zoomedLabels = (await canvas.getAttribute('data-globe-labels')) ?? ''
+    expect(zoomedLabels).not.toMatch(/\d{2}:\d{2}|清晨|中午|下午|傍晚|夜晚/)
+
+    const box = await canvas.boundingBox()
+    if (!box) throw new Error('globe canvas has no bounding box')
+    const spots = [
+      { x: 0.22, y: 0.42 },
+      { x: 0.78, y: 0.42 },
+      { x: 0.28, y: 0.58 },
+      { x: 0.72, y: 0.58 },
+      { x: 0.18, y: 0.5 },
+      { x: 0.82, y: 0.5 },
+    ]
+    let liveLabel = ''
+    for (const spot of spots) {
+      await canvas.click({
+        position: { x: Math.round(box.width * spot.x), y: Math.round(box.height * spot.y) },
+      })
+      const callout = page.locator('.road-callout')
+      await expect(callout).toBeVisible()
+      const text = await callout.innerText()
+      if (/[0-9.]+°[NS]\s+[0-9.]+°[EW]/.test(text)) {
+        const liveCity = (await page.locator('.road-chip.on strong').innerText()).trim()
+        await expect
+          .poll(async () => canvas.getAttribute('data-globe-labels'))
+          .toContain(liveCity)
+        liveLabel = (await canvas.getAttribute('data-globe-labels')) ?? ''
+        expect(liveLabel).toMatch(new RegExp(`${liveCity} [A-Z][A-Z. ]+`))
+        break
+      }
+    }
+    expect(liveLabel, 'a live globe click should keep a bilingual region label').toBeTruthy()
+    expect(liveLabel).not.toMatch(/\d{2}:\d{2}|清晨|中午|下午|傍晚|夜晚/)
+    await expect(page.locator('.local-clock')).toBeVisible()
+    await expect(page.locator('.local-clock')).toContainText(/清晨|中午|下午|傍晚|夜晚/)
+  })
+
   test('double-clicking a focused beacon enters that street', async ({ page }) => {
     await openApp(page)
     await page.locator('[data-road-id="tokyo-shimokita"]').click()
