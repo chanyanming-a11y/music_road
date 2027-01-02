@@ -8,6 +8,7 @@ export interface LatLon {
 export interface LiveRoadDraft {
   id: string
   city: string
+  cityZh: string
   street: string
   lat: number
   lon: number
@@ -103,6 +104,35 @@ export function regionLabelFor(lat: number, lon: number) {
   return '远岸'
 }
 
+export const REGION_LABEL_EN: Record<string, string> = {
+  北极: 'ARCTIC',
+  南极: 'ANTARCTIC',
+  东亚: 'E. ASIA',
+  东南亚: 'SE ASIA',
+  南亚: 'S. ASIA',
+  中东: 'MIDDLE EAST',
+  西欧: 'W. EUROPE',
+  北欧: 'N. EUROPE',
+  东欧: 'E. EUROPE',
+  北非: 'N. AFRICA',
+  西非: 'W. AFRICA',
+  南非: 'S. AFRICA',
+  北美: 'N. AMERICA',
+  中美: 'C. AMERICA',
+  南美: 'S. AMERICA',
+  大洋洲: 'OCEANIA',
+  大西洋东岸: 'E. ATLANTIC',
+  南大西洋: 'S. ATLANTIC',
+  大西洋: 'ATLANTIC',
+  印度洋: 'INDIAN OCEAN',
+  太平洋: 'PACIFIC',
+  远岸: 'OPEN SEA',
+}
+
+export function regionLabelEn(label: string) {
+  return REGION_LABEL_EN[label] ?? label.toUpperCase()
+}
+
 export function timezoneForCoord(lat: number, lon: number) {
   const lng = wrapLon(lon)
   let best = TZ_ANCHORS[0]
@@ -157,6 +187,7 @@ export function makeLiveRoad(lat: number, lon: number): LiveRoadDraft {
   return {
     id: liveRoadId(safeLat, safeLon),
     city: regionLabel,
+    cityZh: regionLabel,
     street: coord,
     lat: Number(safeLat.toFixed(3)),
     lon: Number(safeLon.toFixed(3)),

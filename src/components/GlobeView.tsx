@@ -3,6 +3,7 @@ import { ensureCrowdForRoad } from '../data/crowd'
 import {
   ensureLiveRoad,
   formatCoord,
+  globePlaceLabel,
   nearestCuratedRoad,
   REGION_FILTERS,
   roadOf,
@@ -100,7 +101,6 @@ function GlobeViewInner({ focusedId, onFocus, onEnter }: GlobeViewProps) {
   const themeRef = useRef(theme)
   const fadeFromRef = useRef<ThemeId>(theme)
   const fadeAtRef = useRef(0)
-  const clocksRef = useRef(clocks)
   const soundRef = useRef(state.soundOn)
   const onFocusRef = useRef(onFocus)
   const onEnterRef = useRef(onEnter)
@@ -124,7 +124,6 @@ function GlobeViewInner({ focusedId, onFocus, onEnter }: GlobeViewProps) {
     fadeAtRef.current = performance.now()
     themeRef.current = theme
   }
-  clocksRef.current = clocks
   soundRef.current = state.soundOn
   onFocusRef.current = onFocus
   onEnterRef.current = onEnter
@@ -415,9 +414,9 @@ function GlobeViewInner({ focusedId, onFocus, onEnter }: GlobeViewProps) {
           { dx: 18, dy: -22 },
           { dx: -18, dy: 16 },
         ]
+        const drawnLabels: string[] = []
         for (const item of labeled) {
-          const live = clocksRef.current[item.road.id]
-          const text = live ? `${item.road.city} · ${live.hhmm} ${live.periodLabel}` : `${item.road.city} · ${item.road.street}`
+          const text = globePlaceLabel(item.road)
           const textW = ctx.measureText(text).width
           const boxW = textW + 8
           const boxH = 16
@@ -443,7 +442,11 @@ function GlobeViewInner({ focusedId, onFocus, onEnter }: GlobeViewProps) {
           ctx.strokeRect(placed.left + 0.5, placed.top + 0.5, placed.right - placed.left - 1, placed.bottom - placed.top - 1)
           ctx.fillStyle = palette.label
           ctx.fillText(text, placed.left + 4, placed.top + 8)
+          drawnLabels.push(text)
         }
+        canvas.dataset.globeLabels = drawnLabels.join('|')
+      } else {
+        canvas.dataset.globeLabels = ''
       }
 
       frame = requestAnimationFrame(draw)
@@ -584,6 +587,7 @@ function GlobeViewInner({ focusedId, onFocus, onEnter }: GlobeViewProps) {
           ref={canvasRef}
           className="globe-canvas"
           aria-label="地球仪"
+          data-globe-labels=""
           onPointerDown={onPointerDown}
           onPointerMove={onPointerMove}
           onPointerUp={endPointer}

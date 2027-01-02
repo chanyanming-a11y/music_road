@@ -50,6 +50,7 @@ npm run preview   # http://127.0.0.1:43123/music_road/
 | 用户动作 | 稳定把手 |
 | --- | --- |
 | 看地球首页 | 标题「先选一条街，再走进人群。」 |
+| 看地球信标标签 | `.globe-canvas` 的 `data-globe-labels`，只含双语地名 |
 | 进街区 | 「进入街区 / ENTER ROAD」；或双击地球信标 / 任意球面坐标 |
 | 选全球街区 | 区域胶囊「全部 / 亚洲 / 欧洲 / 美洲 / 澳非」与底部街道芯片 |
 | 回地球 | 「← 退出街区 / GLOBE」 |
@@ -72,7 +73,7 @@ npm run preview   # http://127.0.0.1:43123/music_road/
 核心 spec：
 
 - `e2e/home-globe.spec.ts` — 地球、清晨/夜晚主题、无手动切换、规则浮层
-- `e2e/global-globe.spec.ts` — 全球街区筛选、跨洲进街、任意坐标进街、双击信标
+- `e2e/global-globe.spec.ts` — 全球街区筛选、跨洲进街、任意坐标进街、双击信标、地球标签仅双语地名
 - `e2e/street-pat.spec.ts` — 拍一拍卡片不透明度与按钮不被裁切
 - `e2e/collection.spec.ts` — skiper24 分类、封面换色、详情抽屉、禁用旧称
 - `e2e/recommend.spec.ts` — 我要推荐、语音/手写、券 +1
@@ -118,9 +119,9 @@ Mock 只允许挡在生产边界外：iTunes Search、封面 CDN、试听音频�
 2. `npx tsc --noEmit`
 3. `npm run build`
 4. `npx playwright install --with-deps chromium`
-5. `npm run test:e2e`（Desktop 与 Mobile H5，当前共 10 条）
+5. `npm run test:e2e`（Desktop 与 Mobile H5，当前 10 条用例 × 2 视口）
 
-通过标准与本地相同：上述步骤退出码 0，10/10 E2E 通过。CI 使用 Node 22 与 npm 依赖缓存；Playwright Chromium 每次按 `--with-deps` 安装，保证 runner 上依赖完整。
+通过标准与本地相同：上述步骤退出码 0，Desktop 与 Mobile H5 全部 E2E 通过。CI 使用 Node 22 与 npm 依赖缓存；Playwright Chromium 每次按 `--with-deps` 安装，保证 runner 上依赖完整。
 
 失败时工作流会上传 artifact `playwright-report`（保留 7 天），内容包括：
 
@@ -142,6 +143,7 @@ Mock 只允许挡在生产边界外：iTunes Search、封面 CDN、试听音频�
 | 功能 | Desktop 1280×800 | Mobile H5 390×844 | 证明 |
 | --- | --- | --- | --- |
 | 地球首页与当地时钟 | 390px 壳内可见 | 全宽可见 | `data-theme`、时钟徽章、无 A/B/C |
+| 地球信标标签 | 仅双语地名 | 仅双语地名 | `data-globe-labels` 含 `东京 TOKYO`，无 `HH:MM` 与时段 |
 | 全球街区与任意坐标 | 巴黎/纽约/悉尼等可进街 | 巴黎/纽约/悉尼等可进街 | 区域筛选、芯片、球面点击后出现可进入街区 |
 | 清晨 swiss / 夜晚 obsidian | 两套主题可区分 | 两套主题可区分 | 冻结时钟后的徽章与主题 |
 | 听歌规则浮层 | 三行规则完整 | 三行规则完整 | 点击「券」 |

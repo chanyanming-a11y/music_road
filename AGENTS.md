@@ -13,7 +13,7 @@
 | --- | --- |
 | `src/main.tsx` | 启动：清掉旧主题缓存，按当前街道当地时间套主题，挂载 React |
 | `src/App.tsx` | 390px 设备壳、顶栏、`街区` / `我`、地球 / 街道 / 详情 / 推荐 / 收藏切换 |
-| `src/components/GlobeView.tsx` | 地球画布：拖拽旋转、`1.0×`–`5.0×` 缩放、单击锁定信标或任意坐标、双击进街区、区域筛选 |
+| `src/components/GlobeView.tsx` | 地球画布：拖拽旋转、`1.0×`–`5.0×` 缩放、单击锁定信标或任意坐标、双击进街区、区域筛选；信标标签只显示双语地名 |
 | `src/components/StreetScene.tsx` | skiper39 密度街区人群画布，每街 `STREET_CROWD_SIZE = 28`，双击拍一拍 |
 | `src/components/SongDetail.tsx` | 人物歌曲详情：进入即播，听完必须选夯/拉并写原因 |
 | `src/components/RateComposer.tsx` | 评价原因：文字 / 语音 / 手写，提交按钮文案为「封存评价」 |
@@ -31,7 +31,7 @@
 | `src/lib/itunes.ts` | iTunes Search；无网时回落本地 `src/data/catalog.ts` |
 | `src/lib/safeUrl.ts` | 仅允许 `https:` 且主机在 allowlist：`itunes.apple.com`、`audio-ssl.itunes.apple.com`、`audio.itunes.apple.com`、`*.mzstatic.com` |
 | `src/lib/wash.ts` / `src/lib/useCoverWash.ts` | 收藏/推荐页按封面 `bgColor` 给 `.app-frame` 上色并适配文字/玻璃对比 |
-| `src/data/roads.ts` | 32 条全球街及真实 IANA 时区；任意坐标可生成 live 街区 |
+| `src/data/roads.ts` | 32 条全球街及真实 IANA 时区；`cityZh` 供地球双语标签；任意坐标可生成 live 街区 |
 | `src/data/crowd.ts` | 核心路人 + 补齐到每街 28 人 |
 | `src/data/catalog.ts` | 本地曲库与收藏种子 |
 | `src/data/bottles.ts` | 沿途评价种子（文件名是历史命名，UI 不得出现旧称） |
@@ -88,6 +88,7 @@ npx tsc --noEmit && npm run build && npm run test:e2e
 - 光学 Liquid Glass；拍一拍卡片、听歌规则浮层、收藏详情抽屉使用高不透明磨砂（`--overlay-bg` 约 `0.92`，`--overlay-blur: blur(24px)`），人群剪影不得透过文字。浮层底部安全间距 `>= 16px`，按钮不得被裁切。源码只写标准 `backdrop-filter`，不要再手写 `-webkit-backdrop-filter`：生产构建的 lightningcss 会在两者并存时丢掉标准属性，而当前 Chromium 不认 webkit 前缀，磨砂会失效。
 - 「我」保持干净的 skiper24 列表；切换歌曲时整页背景色必须跟着封面变，文字/玻璃对比度随之适配。
 - UI 文案零出现「漂流瓶」「瓶子」。对外只说「沿途评价」「封存评价」。
+- 地球画布信标标签只显示地区中英文名称（如 `东京 TOKYO`、`西欧 W. EUROPE`），不展示当地时间或清晨/中午/下午/傍晚/夜晚。顶栏时钟徽章与五段当地时间氛围保持不变。
 - 保持 Vite `base: '/music_road/'`。外链只接受 allowlist 内的 `https:` URL。`localStorage` 必须经 `sanitizeState` 安全解析，损坏数据回落到初始状态。
 
 ## 工程与证据流程
@@ -112,7 +113,7 @@ E2E 必须覆盖 Desktop `1280×800` 与 Mobile H5 `390×844`。时间相关断�
 1. `npx tsc --noEmit`
 2. `npm run build`
 3. `npx playwright install --with-deps chromium`
-4. `npm run test:e2e`（Desktop `1280×800` 与 Mobile H5 `390×844`，当前 10 条）
+4. `npm run test:e2e`（Desktop `1280×800` 与 Mobile H5 `390×844`，当前 10 条用例 × 2 视口）
 
 权限仅为 `contents: read`。同一 PR 的新提交会取消进行中的旧 run。失败时（`if: ${{ !cancelled() && failure() }}`）会上传 `playwright-report/` 与 `test-results/`，artifact 名为 `playwright-report`，保留 7 天。到该次 GitHub Actions run 的 **Artifacts** 下载 HTML report、失败截图和 `trace: 'retain-on-failure'` 留下的 Playwright trace。
 
