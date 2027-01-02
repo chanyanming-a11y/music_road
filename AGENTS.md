@@ -39,6 +39,8 @@
 | `vite.config.ts` | GitHub Pages `base: '/music_road/'`，dev/preview `127.0.0.1:43123` |
 | `e2e/` | Playwright 核心用户旅程 |
 | `playwright.config.ts` | 先 `npm run build`，再用 `vite preview` 伺服新鲜产物 |
+| `.github/workflows/pr-verify.yml` | PR 验证 CI：typecheck、生产构建、Desktop + Mobile H5 E2E |
+| `.github/workflows/deploy.yml` | `main` 推送后构建并发布 GitHub Pages（不要改这份部署工作流） |
 
 默认聚焦街道是 `ROADS[0]`：东京下北泽，`Asia/Tokyo`。未进街时 `activeRoadId` 为 `null`，氛围跟当前聚焦信标走。
 
@@ -100,3 +102,18 @@ npx tsc --noEmit && npm run build && npm run test:e2e
 ```
 
 E2E 必须覆盖 Desktop `1280×800` 与 Mobile H5 `390×844`。时间相关断言用 Playwright `page.clock`；iTunes / 试听外链要 stub，保证离线可重复。
+
+## PR 验证 CI
+
+每个指向 `main` 的 PR，以及手动 `workflow_dispatch`，都会跑 [`.github/workflows/pr-verify.yml`](.github/workflows/pr-verify.yml)。这是自动化证据门禁，不替代本地新鲜构建三连。
+
+工作流在 `ubuntu-latest` 上用 Node 22（与 Pages 部署一致）和 `npm ci` 缓存，依次执行：
+
+1. `npx tsc --noEmit`
+2. `npm run build`
+3. `npx playwright install --with-deps chromium`
+4. `npm run test:e2e`（Desktop `1280×800` 与 Mobile H5 `390×844`，当前 10 条）
+
+权限仅为 `contents: read`。同一 PR 的新提交会取消进行中的旧 run。失败时（`if: ${{ !cancelled() && failure() }}`）会上传 `playwright-report/` 与 `test-results/`，artifact 名为 `playwright-report`，保留 7 天。到该次 GitHub Actions run 的 **Artifacts** 下载 HTML report、失败截图和 `trace: 'retain-on-failure'` 留下的 Playwright trace。
+
+不要改现有 `main` 的 GitHub Pages 部署工作流 [`.github/workflows/deploy.yml`](.github/workflows/deploy.yml)。

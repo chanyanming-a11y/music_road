@@ -106,6 +106,29 @@ npm run test:e2e
 
 Mock 只允许挡在生产边界外：iTunes Search、封面 CDN、试听音频。主题、券、列表、抽屉必须走真实 UI。
 
+## PR 验证 CI
+
+指向 `main` 的 PR 会自动触发 GitHub Actions 工作流 [`.github/workflows/pr-verify.yml`](../.github/workflows/pr-verify.yml)。也可在仓库 Actions 页面对该工作流做 `workflow_dispatch`。
+
+自动检查顺序：
+
+1. `npm ci`
+2. `npx tsc --noEmit`
+3. `npm run build`
+4. `npx playwright install --with-deps chromium`
+5. `npm run test:e2e`（Desktop 与 Mobile H5，当前共 10 条）
+
+通过标准与本地相同：上述步骤退出码 0，10/10 E2E 通过。CI 使用 Node 22 与 npm 依赖缓存；Playwright Chromium 每次按 `--with-deps` 安装，保证 runner 上依赖完整。
+
+失败时工作流会上传 artifact `playwright-report`（保留 7 天），内容包括：
+
+- `playwright-report/`：HTML report
+- `test-results/`：失败截图，以及 `trace: 'retain-on-failure'` 留下的 Playwright trace
+
+打开该 PR 对应的 GitHub Actions run，在页面底部 **Artifacts** 下载 `playwright-report`。本地复现仍按本文 Launch / Evidence 的命令跑新鲜构建。
+
+不要改现有 `main` 的 GitHub Pages 部署工作流 `.github/workflows/deploy.yml`。
+
 ## Cleanup
 
 - 只关闭本轮启动的 preview / 浏览器。
