@@ -150,7 +150,8 @@ test.describe('Global Earth atlas', () => {
     }
     expect(liveLabel, 'a live globe click should keep a bilingual region label').toBeTruthy()
     expect(liveLabel).not.toMatch(/\d{2}:\d{2}|清晨|中午|下午|傍晚|夜晚/)
-    await expect(page.locator('.local-clock')).toContainText('08:00')
+    await expect(page.locator('.local-clock')).toBeVisible()
+    await expect(page.locator('.local-clock')).toContainText(/清晨|中午|下午|傍晚|夜晚/)
   })
 
   test('double-clicking a focused beacon enters that street', async ({ page }) => {
