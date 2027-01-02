@@ -341,7 +341,6 @@ img { max-width: 100%; display: block; }
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
   backdrop-filter: var(--glass-blur);
-  -webkit-backdrop-filter: var(--glass-blur);
   box-shadow: var(--glass-rim), var(--glass-bevel), var(--glass-shadow);
 }
 .local-clock i {
@@ -372,7 +371,6 @@ img { max-width: 100%; display: block; }
   background: var(--glass-bg);
   color: var(--ink);
   backdrop-filter: var(--glass-blur);
-  -webkit-backdrop-filter: var(--glass-blur);
   box-shadow: var(--glass-rim), var(--glass-bevel), var(--glass-shadow);
 }
 .ticket span {
@@ -407,7 +405,6 @@ img { max-width: 100%; display: block; }
   background: var(--overlay-bg);
   color: var(--ink);
   backdrop-filter: var(--overlay-blur);
-  -webkit-backdrop-filter: var(--overlay-blur);
   box-shadow: var(--overlay-rim), var(--overlay-bevel), var(--overlay-shadow);
 }
 .rule-pop p {
@@ -429,7 +426,6 @@ img { max-width: 100%; display: block; }
   border-radius: 999px;
   background: var(--glass-bg);
   backdrop-filter: var(--glass-blur);
-  -webkit-backdrop-filter: var(--glass-blur);
   box-shadow: var(--glass-rim), var(--glass-bevel), var(--glass-shadow);
   position: relative;
 }
@@ -523,7 +519,6 @@ img { max-width: 100%; display: block; }
   padding: 6px 10px;
   white-space: nowrap;
   backdrop-filter: var(--glass-blur);
-  -webkit-backdrop-filter: var(--glass-blur);
   box-shadow: var(--glass-rim), var(--glass-bevel), var(--glass-shadow);
 }
 
@@ -537,7 +532,6 @@ img { max-width: 100%; display: block; }
   border: 1px solid var(--glass-border);
   border-radius: 12px;
   backdrop-filter: var(--glass-blur);
-  -webkit-backdrop-filter: var(--glass-blur);
   box-shadow: var(--glass-rim), var(--glass-bevel);
   text-align: left;
 }
@@ -626,7 +620,6 @@ img { max-width: 100%; display: block; }
   padding: 8px 10px;
   text-align: left;
   backdrop-filter: var(--glass-blur);
-  -webkit-backdrop-filter: var(--glass-blur);
   box-shadow: var(--glass-rim), var(--glass-bevel);
 }
 .road-chip strong, .road-chip span, .road-chip em { display: block; }
@@ -659,7 +652,6 @@ img { max-width: 100%; display: block; }
   border-radius: 16px;
   background: var(--overlay-bg);
   backdrop-filter: var(--overlay-blur);
-  -webkit-backdrop-filter: var(--overlay-blur);
   box-shadow: var(--overlay-rim), var(--overlay-bevel), var(--overlay-shadow);
   animation: rise 0.35s cubic-bezier(0.2, 0.9, 0.2, 1);
   flex: 0 0 auto;
@@ -678,7 +670,6 @@ img { max-width: 100%; display: block; }
   background: var(--overlay-bg);
   border-color: var(--overlay-border);
   backdrop-filter: var(--overlay-blur);
-  -webkit-backdrop-filter: var(--overlay-blur);
   box-shadow: var(--overlay-rim), var(--overlay-bevel), var(--overlay-shadow);
 }
 
@@ -713,7 +704,6 @@ img { max-width: 100%; display: block; }
   border: 1px solid var(--overlay-border);
   border-radius: 16px;
   backdrop-filter: var(--overlay-blur);
-  -webkit-backdrop-filter: var(--overlay-blur);
   box-shadow: var(--overlay-rim), var(--overlay-bevel), var(--overlay-shadow);
   max-height: calc(100% - 28px);
   overflow: auto;
@@ -752,7 +742,6 @@ img { max-width: 100%; display: block; }
   color: var(--ink);
   padding: 8px 12px;
   backdrop-filter: var(--glass-blur);
-  -webkit-backdrop-filter: var(--glass-blur);
   box-shadow: var(--glass-rim), var(--glass-bevel), var(--glass-shadow);
 }
 .solid-btn, .mini-btn.solid {
@@ -950,7 +939,6 @@ img { max-width: 100%; display: block; }
   gap: 6px;
   color: var(--ink-soft);
   backdrop-filter: var(--glass-blur);
-  -webkit-backdrop-filter: var(--glass-blur);
   box-shadow: var(--glass-rim), var(--glass-bevel), var(--glass-shadow);
 }
 .category-box span { font-size: 11px; white-space: nowrap; }
@@ -1129,7 +1117,6 @@ img { max-width: 100%; display: block; }
   padding: 10px 12px;
   outline: none;
   backdrop-filter: var(--glass-blur);
-  -webkit-backdrop-filter: var(--glass-blur);
   box-shadow: var(--glass-rim), var(--glass-bevel);
 }
 .voice-btn.on { color: var(--accent-ink); border-color: var(--accent-ink); }
@@ -1255,7 +1242,6 @@ img { max-width: 100%; display: block; }
   background: var(--glass-bg);
   color: var(--ink);
   backdrop-filter: var(--glass-blur);
-  -webkit-backdrop-filter: var(--glass-blur);
   box-shadow: var(--glass-rim), var(--glass-bevel), var(--glass-shadow);
 }
 .reason-card p { margin: 6px 0 0; font-size: 13px; line-height: 1.5; }
@@ -1293,7 +1279,6 @@ img { max-width: 100%; display: block; }
   overflow: auto;
   overscroll-behavior: contain;
   backdrop-filter: var(--glass-blur);
-  -webkit-backdrop-filter: var(--glass-blur);
   box-shadow: var(--glass-rim), var(--glass-bevel), var(--glass-shadow);
 }
 .bottle-chain.compact {
@@ -1378,7 +1363,6 @@ img { max-width: 100%; display: block; }
   border-radius: 16px;
   background: var(--glass-bg);
   backdrop-filter: var(--glass-blur);
-  -webkit-backdrop-filter: var(--glass-blur);
   box-shadow: var(--glass-rim), var(--glass-bevel), var(--glass-shadow);
   animation: rise 0.32s cubic-bezier(0.2, 0.9, 0.2, 1);
 }
@@ -1443,7 +1427,6 @@ img { max-width: 100%; display: block; }
   border-top: 1px solid var(--overlay-border);
   border-radius: 20px 20px 0 0;
   backdrop-filter: var(--overlay-blur);
-  -webkit-backdrop-filter: var(--overlay-blur);
   box-shadow: var(--overlay-rim), var(--overlay-bevel), var(--overlay-shadow);
   animation: rise 0.28s cubic-bezier(0.2, 0.9, 0.2, 1);
 }
