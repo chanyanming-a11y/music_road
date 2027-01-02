@@ -13,7 +13,7 @@
 | --- | --- |
 | `src/main.tsx` | 启动：清掉旧主题缓存，按当前街道当地时间套主题，挂载 React |
 | `src/App.tsx` | 390px 设备壳、顶栏、`街区` / `我`、地球 / 街道 / 详情 / 推荐 / 收藏切换 |
-| `src/components/GlobeView.tsx` | 地球画布：拖拽旋转、`1.0×`–`5.0×` 缩放、单击锁定信标、双击进街区 |
+| `src/components/GlobeView.tsx` | 地球画布：拖拽旋转、`1.0×`–`5.0×` 缩放、单击锁定信标或任意坐标、双击进街区、区域筛选 |
 | `src/components/StreetScene.tsx` | skiper39 密度街区人群画布，每街 `STREET_CROWD_SIZE = 28`，双击拍一拍 |
 | `src/components/SongDetail.tsx` | 人物歌曲详情：进入即播，听完必须选夯/拉并写原因 |
 | `src/components/RateComposer.tsx` | 评价原因：文字 / 语音 / 手写，提交按钮文案为「封存评价」 |
@@ -31,7 +31,7 @@
 | `src/lib/itunes.ts` | iTunes Search；无网时回落本地 `src/data/catalog.ts` |
 | `src/lib/safeUrl.ts` | 仅允许 `https:` 且主机在 allowlist：`itunes.apple.com`、`audio-ssl.itunes.apple.com`、`audio.itunes.apple.com`、`*.mzstatic.com` |
 | `src/lib/wash.ts` / `src/lib/useCoverWash.ts` | 收藏/推荐页按封面 `bgColor` 给 `.app-frame` 上色并适配文字/玻璃对比 |
-| `src/data/roads.ts` | 6 条街及真实 IANA 时区 |
+| `src/data/roads.ts` | 32 条全球街及真实 IANA 时区；任意坐标可生成 live 街区 |
 | `src/data/crowd.ts` | 核心路人 + 补齐到每街 28 人 |
 | `src/data/catalog.ts` | 本地曲库与收藏种子 |
 | `src/data/bottles.ts` | 沿途评价种子（文件名是历史命名，UI 不得出现旧称） |
@@ -66,7 +66,7 @@ npx tsc --noEmit && npm run build && npm run test:e2e
 
 ## 核心页面、用户回路与状态
 
-1. **地球**：首页是可旋转地球。缩放 `1.0×`–`5.0×`。单击信标锁定街道，双击信标进入街区。也可点街道芯片后按「进入街区 / ENTER ROAD」。
+1. **地球**：首页是可旋转地球。缩放 `1.0×`–`5.0×`。单击信标或任意球面坐标锁定街道，双击进入街区。也可点区域筛选 / 街道芯片后按「进入街区 / ENTER ROAD」。
 2. **街区**：进入后看到该街 28 名路人。点「← 退出街区 / GLOBE」回到地球。
 3. **拍一拍**：双击路人打开打招呼卡片。点「花 1 张点评券听听」消耗 1 张券并进入详情。已听过或正在点评的同一首可「继续听这首」。
 4. **详情**：进入即自动试听。听完这一小段后必须选「夯」或「拉」，并写下原因后「封存评价」。封存后评分永久锁定，再点会 toast「咱不回头」。未完成点评时不能拆下一首。

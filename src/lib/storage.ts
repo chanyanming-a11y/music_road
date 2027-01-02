@@ -1,7 +1,7 @@
 import { SEED_BOTTLE_NOTES, SEED_RATING_REASONS } from '../data/bottles'
 import { SEED_HANG_IDS, SEED_LA_IDS, SEED_RATINGS, SEED_SHARED_IDS, SONGS } from '../data/catalog'
-import { PASSERSBY } from '../data/crowd'
-import { ROAD_IDS } from '../data/roads'
+import { PASSERSBY, restoreCrowdForRoadId } from '../data/crowd'
+import { isKnownRoadId } from '../data/roads'
 import type { AppPersist, BottleNote, PendingListen, Rating, RatingReason, ShareReason, Song } from '../types'
 import { safeHttpsUrl, safeSketchDataUrl } from './safeUrl'
 
@@ -125,9 +125,21 @@ function sanitizeTickets(value: unknown, fallback: number) {
   return Math.max(0, Math.min(999, Math.floor(value)))
 }
 
+function restoreLiveAtlas(parsed: unknown) {
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return
+  const raw = parsed as Partial<AppPersist>
+  restoreCrowdForRoadId(typeof raw.activeRoadId === 'string' ? raw.activeRoadId : null)
+  if (raw.shareRoads && typeof raw.shareRoads === 'object' && !Array.isArray(raw.shareRoads)) {
+    for (const roadId of Object.values(raw.shareRoads)) {
+      if (typeof roadId === 'string') restoreCrowdForRoadId(roadId)
+    }
+  }
+}
+
 export function sanitizeState(parsed: unknown): AppPersist {
   const fallback = createInitialState()
   if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return fallback
+  restoreLiveAtlas(parsed)
   const raw = parsed as Partial<AppPersist> & { deletedIds?: unknown }
   const extraSongs = Array.isArray(raw.extraSongs)
     ? raw.extraSongs.map(sanitizeSong).filter((song): song is Song => Boolean(song && !SONG_IDS.has(song.id)))
@@ -151,7 +163,7 @@ export function sanitizeState(parsed: unknown): AppPersist {
     ),
     onboardingSeen: Boolean(raw.onboardingSeen),
     soundOn: raw.soundOn !== false,
-    activeRoadId: typeof raw.activeRoadId === 'string' && ROAD_IDS.has(raw.activeRoadId) ? raw.activeRoadId : null,
+    activeRoadId: typeof raw.activeRoadId === 'string' && isKnownRoadId(raw.activeRoadId) ? raw.activeRoadId : null,
     shareRoads: sanitizeShareRoads(raw.shareRoads),
     shareReasons: sanitizeShareReasons(raw.shareReasons),
     bottleNotes: sanitizeBottleNotes(raw.bottleNotes, fallback.bottleNotes),
@@ -228,7 +240,7 @@ function sanitizeShareRoads(value: unknown): Record<string, string> {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return {}
   const next: Record<string, string> = {}
   for (const [id, roadId] of Object.entries(value as Record<string, unknown>)) {
-    if (typeof id === 'string' && id && typeof roadId === 'string' && ROAD_IDS.has(roadId)) next[id] = roadId
+    if (typeof id === 'string' && id && typeof roadId === 'string' && isKnownRoadId(roadId)) next[id] = roadId
   }
   return next
 }

@@ -50,7 +50,8 @@ npm run preview   # http://127.0.0.1:43123/music_road/
 | 用户动作 | 稳定把手 |
 | --- | --- |
 | 看地球首页 | 标题「先选一条街，再走进人群。」 |
-| 进街区 | 「进入街区 / ENTER ROAD」；或双击地球信标 |
+| 进街区 | 「进入街区 / ENTER ROAD」；或双击地球信标 / 任意球面坐标 |
+| 选全球街区 | 区域胶囊「全部 / 亚洲 / 欧洲 / 美洲 / 澳非」与底部街道芯片 |
 | 回地球 | 「← 退出街区 / GLOBE」 |
 | 看规则 | 顶栏「券」按钮，对话框「听歌规则」 |
 | 拍一拍 | 双击 `.street-canvas` 上的路人，出现 `.greet-card` |
@@ -71,6 +72,7 @@ npm run preview   # http://127.0.0.1:43123/music_road/
 核心 spec：
 
 - `e2e/home-globe.spec.ts` — 地球、清晨/夜晚主题、无手动切换、规则浮层
+- `e2e/global-globe.spec.ts` — 全球街区筛选、跨洲进街、任意坐标进街、双击信标
 - `e2e/street-pat.spec.ts` — 拍一拍卡片不透明度与按钮不被裁切
 - `e2e/collection.spec.ts` — skiper24 分类、封面换色、详情抽屉、禁用旧称
 - `e2e/recommend.spec.ts` — 我要推荐、语音/手写、券 +1
@@ -140,6 +142,7 @@ Mock 只允许挡在生产边界外：iTunes Search、封面 CDN、试听音频�
 | 功能 | Desktop 1280×800 | Mobile H5 390×844 | 证明 |
 | --- | --- | --- | --- |
 | 地球首页与当地时钟 | 390px 壳内可见 | 全宽可见 | `data-theme`、时钟徽章、无 A/B/C |
+| 全球街区与任意坐标 | 巴黎/纽约/悉尼等可进街 | 巴黎/纽约/悉尼等可进街 | 区域筛选、芯片、球面点击后出现可进入街区 |
 | 清晨 swiss / 夜晚 obsidian | 两套主题可区分 | 两套主题可区分 | 冻结时钟后的徽章与主题 |
 | 听歌规则浮层 | 三行规则完整 | 三行规则完整 | 点击「券」 |
 | 进街与拍一拍卡片 | 按钮不被视口裁切 | 按钮不被视口裁切 | 背景 alpha ≥ 0.85，计算后的 `backdrop-filter` 含 `blur(`，卡片 opacity 为 1，`button.bottom <= viewport - 4` |

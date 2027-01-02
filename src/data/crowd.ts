@@ -1,6 +1,6 @@
 import type { Passerby } from '../types'
 import { CORE_PASSERSBY, SONGS } from './catalog'
-import { ROADS } from './roads'
+import { ensureRoadFromId, ROADS, type Road, type RoadRegion } from './roads'
 
 export const STREET_CROWD_SIZE = 28
 const SPRITE_COUNT = 105
@@ -170,6 +170,89 @@ const STREET_SEEDS: Record<string, CrowdSeed[]> = {
   ],
 }
 
+const REGION_NAMES: Record<RoadRegion, string[]> = {
+  asia: ['Aki', 'Mina', 'Jun', 'Sora', 'Hana', 'Rin', '阿南', '小夏', '阿禾', '予安', 'Haru', 'Nao', 'Kai', 'Yui', 'Ren', 'Mio', '阿树', '小舟', 'Ken', 'Aya', 'Sho', 'Emi', 'Toma', 'Noa', 'Linh', 'Minh', 'Ananya', 'Priya'],
+  europe: ['Lena', 'Otto', 'Ivy', 'Theo', 'Clara', 'Noah', 'Camille', 'Luc', 'Mila', 'Jonas', 'Elise', 'Felix', 'Nina', 'Max', 'Ruby', 'Ellis', 'Sofia', 'Mateo', 'Ines', 'Piet', 'Greta', 'Lars', 'Freya', 'Emil', 'Nora', 'Hugo', 'Ada', 'Louis'],
+  americas: ['Nova', 'Ash', 'Eden', 'Lane', 'Drew', 'Sage', 'Rio', 'Luz', 'Mateo', 'Camila', 'Diego', 'Valen', 'Quinn', 'Harper', 'Sky', 'Blair', 'Jules', 'Kai', 'Remy', 'Sol', 'Nico', 'Paz', 'Leo', 'Mar', 'Ivy', 'Cruz', 'Ana', 'Thiago'],
+  afroceania: ['Amira', 'Zayn', 'Nia', 'Kofi', 'Ayo', 'Lebo', 'Thabo', 'Sef', 'Mia', 'Jett', 'Kai', 'Noa', 'Asha', 'Omar', 'Layla', 'Tariq', 'Zola', 'Imani', 'Soren', 'Elle', 'Marlow', 'Indie', 'Rafi', 'Nuru', 'Samir', 'Lina', 'Bodhi', 'Kiri'],
+}
+
+const STREET_NOTES: Record<string, string[]> = {
+  'osaka-amerikamura': ['美国村的招牌把副歌照得很亮。', '古着店门口刚好接到这段贝斯。'],
+  'beijing-gulou': ['鼓楼的风把民谣吹得很直。', '胡同口适合把音量开小。'],
+  'chengdu-yulin': ['玉林路的酒馆灯还没灭。', '这首适合慢慢走完一条巷。'],
+  'shenzhen-oct': ['华侨城的夜色配这段电子刚好。', '新城的灯把合成器照得很干净。'],
+  'hongkong-central': ['中环的电车铃刚好卡在副歌。', '海风把粤语尾音送得很远。'],
+  'taipei-shida': ['师大路的夜市散了，歌还热着。', '巷口适合把这首再听一遍。'],
+  'seoul-hongdae': ['弘大的街声把鼓点抬高了一格。', '夜店散场后这首才真正开始。'],
+  'singapore-haji': ['哈芝巷的墙绘把节奏染亮了。', '热带夜风把人声吹得很近。'],
+  'bangkok-thonglor': ['通罗的车灯把低频送得很远。', '夜市收摊时刚好到尾奏。'],
+  'mumbai-bandra': ['班德拉的海风把鼓点滤慢了。', '海链桥的灯刚好配这段。'],
+  'istanbul-beyoglu': ['电车拐进贝伊奥卢时副歌进来。', '坡道上的风把人声送得很近。'],
+  'paris-marais': ['玛黑区的石板路把脚步放轻了。', '橱窗反光里只剩这一句法语。'],
+  'amsterdam-jordaan': ['运河边适合把音量开小。', '自行车铃响完，这首才开始。'],
+  'barcelona-born': ['El Born 的广场把吉他洗得很干净。', '巷口的灯把鼓点切得很碎。'],
+  'stockholm-sodermalm': ['岛上的风把合成器吹得很薄。', '北欧的夜把人声托得很稳。'],
+  'reykjavik-laugavegur': ['Laugavegur 的霓虹配这段刚好。', '冷风把前奏吹得很长。'],
+  'cairo-zamalek': ['尼罗河的夜风把爵士送远了。', '岛上的收音机还在响。'],
+  'lagos-victoria': ['泻湖边的鼓点咬得很准。', 'Victoria Island 的夜适合这首。'],
+  'capetown-long': ['Long Street 的风把贝斯吹硬了。', '港口的灯把尾奏照得很慢。'],
+  'la-silverlake': ['Silver Lake 的坡道适合把副歌再听一遍。', '峡谷风把吉他洗得很薄。'],
+  'chicago-wicker': ['Wicker Park 的巷子适合这段 house。', '高架车过去时刚好到副歌。'],
+  'mexicocity-roma': ['Roma Norte 的院子把节奏捂热了。', '街角咖啡凉了，歌还热着。'],
+  'saopaulo-madalena': ['Vila Madalena 的墙把 samba 弹回来。', '坡道尽头刚好听到尾奏。'],
+  'buenosaires-palermo': ['Palermo 的夜咖啡馆配探戈刚好。', '人行道把脚步放得很轻。'],
+  'sydney-newtown': ['Newtown 的 King Street 适合这首。', '夜风把冲浪吉他吹得很亮。'],
+  'melbourne-fitzroy': ['Fitzroy 的巷弄把人声托住了。', '电车铃响完，这首才开始。'],
+}
+
+const LIVE_NOTES = [
+  '这条坐标上的风把前奏吹长了。',
+  '路过这里的人把音量开得很小。',
+  '当地时间刚好配这段尾奏。',
+  '想把这首留给下一个路口。',
+]
+
+const GREETINGS = [
+  'Hi! 这首你听过吗？',
+  '你好，这首很轻，要听吗？',
+  '嗨，这首你或许会懂。',
+  '你好，这首陪我走过一段路。',
+  '嗨，要不要听一段城市夜色？',
+]
+
+function hashRoad(value: string) {
+  let hash = 2166136261
+  for (let i = 0; i < value.length; i += 1) {
+    hash ^= value.charCodeAt(i)
+    hash = Math.imul(hash, 16777619)
+  }
+  return hash >>> 0
+}
+
+function generatedSeeds(road: Road): CrowdSeed[] {
+  const names = REGION_NAMES[road.region]
+  const notes = STREET_NOTES[road.id] ?? (road.kind === 'live' ? LIVE_NOTES : [`${road.street} 适合把这首再听一遍。`, `${road.city} 的夜色把鼓点洗得很薄。`])
+  const seed = hashRoad(road.id)
+  const next: CrowdSeed[] = []
+  const used = new Set<string>()
+  for (let i = 0; i < STREET_CROWD_SIZE; i += 1) {
+    let name = names[(seed + i * 5) % names.length]
+    if (used.has(name)) name = `${name}${i + 1}`
+    used.add(name)
+    next.push({
+      name,
+      note: notes[i % notes.length],
+      greeting: GREETINGS[(seed + i) % GREETINGS.length],
+    })
+  }
+  return next
+}
+
+function seedsFor(road: Road) {
+  return STREET_SEEDS[road.id] ?? generatedSeeds(road)
+}
+
 function slugName(name: string) {
   return name.toLowerCase().replace(/[^a-z0-9\u4e00-\u9fff]+/g, '')
 }
@@ -188,39 +271,63 @@ function nextSprite(used: Set<number>, cursor: { value: number }) {
   return fallback
 }
 
+function fillRoadCrowd(people: Passerby[], road: Road) {
+  const onRoad = people.filter((person) => person.roadId === road.id)
+  if (onRoad.length >= STREET_CROWD_SIZE) return
+  const usedSprites = new Set(onRoad.map((person) => person.sprite))
+  const usedSongs = new Set(onRoad.map((person) => person.songId))
+  const usedNames = new Set(onRoad.map((person) => person.name))
+  const spriteCursor = { value: (road.id.length * 13) % SPRITE_COUNT }
+  const seeds = seedsFor(road)
+  let extraIndex = 0
+  while (onRoad.length < STREET_CROWD_SIZE && extraIndex < Math.max(seeds.length, STREET_CROWD_SIZE * 2)) {
+    const seed = seeds[extraIndex % Math.max(1, seeds.length)] ?? {
+      name: `路过${extraIndex + 1}`,
+      note: `${road.street} 适合把这首再听一遍。`,
+      greeting: 'Hi! 这首你听过吗？',
+    }
+    extraIndex += 1
+    const uniqueName = usedNames.has(seed.name) ? `${seed.name}${extraIndex}` : seed.name
+    if (usedNames.has(uniqueName)) continue
+    const named = { ...seed, name: uniqueName }
+    const song = SONGS.find((item) => !usedSongs.has(item.id)) ?? SONGS[extraIndex % SONGS.length]
+    const person: Passerby = {
+      id: `p-${road.id}-${slugName(named.name) || extraIndex}`,
+      name: named.name,
+      note: named.note,
+      greeting: named.greeting,
+      sprite: nextSprite(usedSprites, spriteCursor),
+      songId: song.id,
+      hang: 14 + ((extraIndex * 7 + road.street.length) % 36),
+      la: 1 + ((extraIndex * 3 + road.city.length) % 8),
+      roadId: road.id,
+    }
+    usedSongs.add(song.id)
+    usedNames.add(person.name)
+    people.push(person)
+    onRoad.push(person)
+  }
+}
+
 function buildCrowd(): Passerby[] {
   const people: Passerby[] = CORE_PASSERSBY.map((person) => ({ ...person }))
-  for (const road of ROADS) {
-    const onRoad = people.filter((person) => person.roadId === road.id)
-    const usedSprites = new Set(onRoad.map((person) => person.sprite))
-    const usedSongs = new Set(onRoad.map((person) => person.songId))
-    const usedNames = new Set(onRoad.map((person) => person.name))
-    const spriteCursor = { value: (road.id.length * 13) % SPRITE_COUNT }
-    const seeds = STREET_SEEDS[road.id] ?? []
-    let extraIndex = 0
-    while (onRoad.length < STREET_CROWD_SIZE && extraIndex < seeds.length) {
-      const seed = seeds[extraIndex]
-      extraIndex += 1
-      if (usedNames.has(seed.name)) continue
-      const song = SONGS.find((item) => !usedSongs.has(item.id)) ?? SONGS[extraIndex % SONGS.length]
-      const person: Passerby = {
-        id: `p-${road.id}-${slugName(seed.name)}`,
-        name: seed.name,
-        note: seed.note,
-        greeting: seed.greeting,
-        sprite: nextSprite(usedSprites, spriteCursor),
-        songId: song.id,
-        hang: 14 + ((extraIndex * 7 + road.street.length) % 36),
-        la: 1 + ((extraIndex * 3 + road.city.length) % 8),
-        roadId: road.id,
-      }
-      usedSongs.add(song.id)
-      usedNames.add(person.name)
-      people.push(person)
-      onRoad.push(person)
-    }
-  }
+  for (const road of ROADS) fillRoadCrowd(people, road)
   return people
 }
 
 export const PASSERSBY: Passerby[] = buildCrowd()
+
+export function ensureCrowdForRoad(road: Road) {
+  fillRoadCrowd(PASSERSBY, road)
+  return PASSERSBY.filter((person) => person.roadId === road.id)
+}
+
+export function restoreCrowdForRoadId(id: string | null | undefined) {
+  const road = ensureRoadFromId(id)
+  if (road) ensureCrowdForRoad(road)
+  return road
+}
+
+export function passerbyById(id: string) {
+  return PASSERSBY.find((person) => person.id === id) ?? null
+}

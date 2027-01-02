@@ -1,13 +1,30 @@
-import { useEffect, useMemo, useRef, useState, type PointerEvent } from 'react'
-import { formatCoord, ROADS, type Road } from '../data/roads'
-import { buildLandDots } from '../lib/land'
+import { memo, useEffect, useMemo, useRef, useState, type PointerEvent } from 'react'
+import { ensureCrowdForRoad } from '../data/crowd'
+import {
+  ensureLiveRoad,
+  formatCoord,
+  nearestCuratedRoad,
+  REGION_FILTERS,
+  roadOf,
+  ROADS,
+  type Road,
+  type RoadRegion,
+} from '../data/roads'
+import { COARSE_LAND_VECTORS, FINE_LAND_VECTORS } from '../lib/land'
+import { projectLatLon, projectUnit, toUnitVector, unprojectScreen, type UnitVec } from '../lib/globeMath'
 import { playTick, unlockAudio } from '../lib/sound'
-import { formatRoadClock } from '../lib/localTime'
+import { formatRoadClock, readClock } from '../lib/localTime'
 import { GLOBE_THEME, mixGlobeTheme, type ThemeId } from '../lib/theme'
 import { useApp } from '../state/AppState'
 import { useTheme } from '../state/ThemeState'
 
 const THEME_FADE_MS = 480
+const MIN_ZOOM = 1
+const MAX_ZOOM = 5
+const LABEL_ZOOM = 1.4
+const DOUBLE_TAP_MS = 360
+const ENTER_DELAY_MS = 72
+const SNAP_DEG = 8
 
 interface GlobeViewProps {
   focusedId: string | null
@@ -30,44 +47,18 @@ interface LabelBox {
   bottom: number
 }
 
-const MIN_ZOOM = 1
-const MAX_ZOOM = 5
-const LABEL_ZOOM = 1.5
-const DOUBLE_TAP_MS = 360
+interface BeaconVec {
+  road: Road
+  vec: UnitVec
+}
+
+const CURATED_BEACONS: BeaconVec[] = ROADS.map((road) => ({
+  road,
+  vec: toUnitVector(road.lat, road.lon),
+}))
 
 function clamp(value: number, min: number, max: number) {
   return Math.min(max, Math.max(min, value))
-}
-
-function project(lat: number, lon: number, rotY: number, rotX: number, radius: number, cx: number, cy: number) {
-  const phi = (lat * Math.PI) / 180
-  const lambda = (lon * Math.PI) / 180 + rotY
-  const x = Math.cos(phi) * Math.sin(lambda)
-  const y = Math.sin(phi)
-  const z = Math.cos(phi) * Math.cos(lambda)
-  const y2 = y * Math.cos(rotX) - z * Math.sin(rotX)
-  const z2 = y * Math.sin(rotX) + z * Math.cos(rotX)
-  return {
-    x: cx + x * radius,
-    y: cy - y2 * radius,
-    z: z2,
-    visible: z2 > 0.02,
-  }
-}
-
-function unproject(sx: number, sy: number, rotY: number, rotX: number, radius: number, cx: number, cy: number) {
-  const nx = (sx - cx) / radius
-  const ny = -(sy - cy) / radius
-  const rr = nx * nx + ny * ny
-  if (rr > 1) return null
-  const nz = Math.sqrt(Math.max(0, 1 - rr))
-  const y = ny * Math.cos(rotX) + nz * Math.sin(rotX)
-  const z = -ny * Math.sin(rotX) + nz * Math.cos(rotX)
-  const lat = (Math.asin(clamp(y, -1, 1)) * 180) / Math.PI
-  let lon = (Math.atan2(nx, z) * 180) / Math.PI - (rotY * 180) / Math.PI
-  while (lon > 180) lon -= 360
-  while (lon < -180) lon += 360
-  return { lat, lon }
 }
 
 function wrapAngle(value: number) {
@@ -81,13 +72,17 @@ function boxesOverlap(a: LabelBox, b: LabelBox, pad = 3) {
   return a.left < b.right + pad && a.right > b.left - pad && a.top < b.bottom + pad && a.bottom > b.top - pad
 }
 
-export function GlobeView({ focusedId, onFocus, onEnter }: GlobeViewProps) {
+function beaconList(live: Road | null): BeaconVec[] {
+  if (!live) return CURATED_BEACONS
+  return [...CURATED_BEACONS, { road: live, vec: toUnitVector(live.lat, live.lon) }]
+}
+
+function GlobeViewInner({ focusedId, onFocus, onEnter }: GlobeViewProps) {
   const { theme, clocks } = useTheme()
   const { state } = useApp()
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const wrapRef = useRef<HTMLDivElement>(null)
-  const coarseDots = useMemo(() => buildLandDots(2.35), [])
-  const fineDots = useMemo(() => buildLandDots(1.28), [])
+  const stripRef = useRef<HTMLDivElement>(null)
   const rotY = useRef(-2.15)
   const rotX = useRef(0.28)
   const velY = useRef(0.12)
@@ -115,9 +110,15 @@ export function GlobeView({ focusedId, onFocus, onEnter }: GlobeViewProps) {
   const lastTap = useRef<{ id: string; t: number } | null>(null)
   const enterTimer = useRef<number | null>(null)
   const layoutRef = useRef({ width: 0, height: 0, cx: 0, cy: 0, radius: 1, baseRadius: 1 })
-  const [focused, setFocused] = useState<Road | null>(() => ROADS.find((road) => road.id === focusedId) ?? ROADS[0])
+  const liveRoadRef = useRef<Road | null>(null)
+  const beaconsRef = useRef<BeaconVec[]>(CURATED_BEACONS)
+  const [focused, setFocused] = useState<Road | null>(() => roadOf(focusedId) ?? ROADS[0])
+  const [liveRoad, setLiveRoad] = useState<Road | null>(null)
   const [zoomUi, setZoomUi] = useState(1)
+  const [region, setRegion] = useState<'all' | RoadRegion>('all')
   focusedRef.current = focusedId
+  liveRoadRef.current = liveRoad
+  beaconsRef.current = beaconList(liveRoad)
   if (themeRef.current !== theme) {
     fadeFromRef.current = themeRef.current
     fadeAtRef.current = performance.now()
@@ -128,14 +129,29 @@ export function GlobeView({ focusedId, onFocus, onEnter }: GlobeViewProps) {
   onFocusRef.current = onFocus
   onEnterRef.current = onEnter
 
+  const visibleRoads = useMemo(() => {
+    const curated = region === 'all' ? ROADS : ROADS.filter((road) => road.region === region)
+    if (liveRoad && (region === 'all' || liveRoad.region === region)) return [...curated, liveRoad]
+    return curated
+  }, [liveRoad, region])
+
   const syncZoomUi = (value: number) => {
     setZoomUi((prev) => (Math.abs(prev - value) < 0.04 ? prev : value))
   }
 
+  const rememberLive = (road: Road) => {
+    if (road.kind !== 'live') return
+    liveRoadRef.current = road
+    beaconsRef.current = beaconList(road)
+    setLiveRoad((prev) => (prev?.id === road.id ? prev : road))
+  }
+
   const lockOnto = (road: Road, easeZoom = false) => {
+    ensureCrowdForRoad(road)
+    rememberLive(road)
     target.current = {
       y: (-road.lon * Math.PI) / 180,
-      x: Math.max(-0.7, Math.min(0.7, (road.lat * Math.PI) / 180 * 0.72)),
+      x: clamp((road.lat * Math.PI) / 180, -0.85, 0.85),
     }
     velY.current = 0
     velX.current = 0
@@ -151,25 +167,48 @@ export function GlobeView({ focusedId, onFocus, onEnter }: GlobeViewProps) {
   const enterRoad = (road: Road) => {
     if (enterTimer.current != null) return
     lockOnto(road)
-    targetZoom.current = clamp(Math.max(targetZoom.current, zoom.current * 1.28, 1.7), MIN_ZOOM, MAX_ZOOM)
+    targetZoom.current = clamp(Math.max(targetZoom.current, zoom.current * 1.18, 1.55), MIN_ZOOM, MAX_ZOOM)
     syncZoomUi(targetZoom.current)
     playTick(soundRef.current)
     enterTimer.current = window.setTimeout(() => {
       enterTimer.current = null
       onEnterRef.current(road)
-    }, 220)
+    }, ENTER_DELAY_MS)
+  }
+
+  const resolveSpot = (clientX: number, clientY: number) => {
+    const canvas = canvasRef.current
+    if (!canvas) return null
+    const rect = canvas.getBoundingClientRect()
+    const x = clientX - rect.left
+    const y = clientY - rect.top
+    const beacon = hitBeacon(clientX, clientY)
+    if (beacon) return beacon
+    const layout = layoutRef.current
+    const geo = unprojectScreen(x, y, rotY.current, rotX.current, layout.radius, layout.cx, layout.cy)
+    if (!geo) return null
+    const snapped = nearestCuratedRoad(geo.lat, geo.lon, SNAP_DEG)
+    if (snapped) return snapped
+    return ensureLiveRoad(geo.lat, geo.lon)
   }
 
   useEffect(() => {
-    const road = ROADS.find((item) => item.id === focusedId)
-    if (road) {
-      setFocused(road)
-      target.current = {
-        y: (-road.lon * Math.PI) / 180,
-        x: Math.max(-0.7, Math.min(0.7, (road.lat * Math.PI) / 180 * 0.72)),
-      }
+    const road = roadOf(focusedId)
+    if (!road) return
+    ensureCrowdForRoad(road)
+    rememberLive(road)
+    setFocused(road)
+    target.current = {
+      y: (-road.lon * Math.PI) / 180,
+      x: clamp((road.lat * Math.PI) / 180, -0.85, 0.85),
     }
   }, [focusedId])
+
+  useEffect(() => {
+    const strip = stripRef.current
+    const active = strip?.querySelector<HTMLElement>('.road-chip.on')
+    active?.scrollIntoView({ inline: 'center', block: 'nearest', behavior: 'smooth' })
+  }, [focused?.id, region])
 
   useEffect(() => () => {
     if (enterTimer.current != null) window.clearTimeout(enterTimer.current)
@@ -185,7 +224,7 @@ export function GlobeView({ focusedId, onFocus, onEnter }: GlobeViewProps) {
     const resize = () => {
       const width = wrap.clientWidth
       const height = wrap.clientHeight
-      const dpr = Math.min(window.devicePixelRatio || 1, 3)
+      const dpr = Math.min(window.devicePixelRatio || 1, 2)
       canvas.width = Math.max(1, Math.floor(width * dpr))
       canvas.height = Math.max(1, Math.floor(height * dpr))
       canvas.style.width = `${width}px`
@@ -202,7 +241,7 @@ export function GlobeView({ focusedId, onFocus, onEnter }: GlobeViewProps) {
       const x = event.clientX - rect.left
       const y = event.clientY - rect.top
       const layout = layoutRef.current
-      const geo = unproject(x, y, rotY.current, rotX.current, layout.radius, layout.cx, layout.cy)
+      const geo = unprojectScreen(x, y, rotY.current, rotX.current, layout.radius, layout.cx, layout.cy)
       const intensity = event.ctrlKey ? 0.012 : 0.0018
       const next = clamp(targetZoom.current * Math.exp(-event.deltaY * intensity), MIN_ZOOM, MAX_ZOOM)
       targetZoom.current = next
@@ -233,7 +272,7 @@ export function GlobeView({ focusedId, onFocus, onEnter }: GlobeViewProps) {
       if (zoomAnchor.current) {
         const anchor = zoomAnchor.current
         for (let i = 0; i < 3; i += 1) {
-          const point = project(anchor.lat, anchor.lon, rotY.current, rotX.current, radius, cx, cy)
+          const point = projectLatLon(anchor.lat, anchor.lon, rotY.current, rotX.current, radius, cx, cy)
           if (!point.visible) break
           rotY.current += (anchor.x - point.x) / Math.max(48, radius)
           rotX.current = clamp(rotX.current + (anchor.y - point.y) / Math.max(48, radius), -0.85, 0.85)
@@ -252,7 +291,7 @@ export function GlobeView({ focusedId, onFocus, onEnter }: GlobeViewProps) {
         rotX.current = clamp(rotX.current + velX.current * dt, -0.85, 0.85)
         velY.current *= Math.pow(0.18, dt)
         velX.current *= Math.pow(0.12, dt)
-        if (now > idleAt.current && Math.abs(velY.current) < 0.04 && zoom.current < 1.2) {
+        if (now > idleAt.current && Math.abs(velY.current) < 0.04 && zoom.current < 1.2 && !focusedRef.current) {
           rotY.current += 0.11 * dt
         }
       }
@@ -291,7 +330,7 @@ export function GlobeView({ focusedId, onFocus, onEnter }: GlobeViewProps) {
         ctx.beginPath()
         let started = false
         for (let lon = -180; lon <= 180; lon += sample) {
-          const point = project(lat, lon, rotY.current, rotX.current, radius, cx, cy)
+          const point = projectLatLon(lat, lon, rotY.current, rotX.current, radius, cx, cy)
           if (!point.visible) {
             started = false
             continue
@@ -307,7 +346,7 @@ export function GlobeView({ focusedId, onFocus, onEnter }: GlobeViewProps) {
         ctx.beginPath()
         let started = false
         for (let lat = -80; lat <= 80; lat += sample) {
-          const point = project(lat, lon, rotY.current, rotX.current, radius, cx, cy)
+          const point = projectLatLon(lat, lon, rotY.current, rotX.current, radius, cx, cy)
           if (!point.visible) {
             started = false
             continue
@@ -320,10 +359,10 @@ export function GlobeView({ focusedId, onFocus, onEnter }: GlobeViewProps) {
         ctx.stroke()
       }
 
-      const dots = zoomed ? fineDots : coarseDots
+      const dots = zoomed ? FINE_LAND_VECTORS : COARSE_LAND_VECTORS
       ctx.fillStyle = palette.land
       for (const dot of dots) {
-        const point = project(dot.lat, dot.lon, rotY.current, rotX.current, radius, cx, cy)
+        const point = projectUnit(dot, rotY.current, rotX.current, radius, cx, cy)
         if (!point.visible) continue
         const size = (zoomed ? 0.85 : 1.05) + point.z * (zoomed ? 0.42 : 0.55)
         ctx.globalAlpha = 0.35 + point.z * 0.65
@@ -334,8 +373,10 @@ export function GlobeView({ focusedId, onFocus, onEnter }: GlobeViewProps) {
       const pulse = (now / 1000) % 1
       const hits: BeaconHit[] = []
       const labeled: { road: Road; x: number; y: number; z: number; active: boolean }[] = []
-      ROADS.forEach((road, index) => {
-        const point = project(road.lat, road.lon, rotY.current, rotX.current, radius, cx, cy)
+      const showAllLabels = zoom.current >= LABEL_ZOOM
+      beaconsRef.current.forEach((beacon, index) => {
+        const road = beacon.road
+        const point = projectUnit(beacon.vec, rotY.current, rotX.current, radius, cx, cy)
         const onCanvas = point.x >= -12 && point.x <= width + 12 && point.y >= -12 && point.y <= height + 12
         hits.push({ road, x: point.x, y: point.y, z: point.z, visible: point.visible && onCanvas })
         if (!point.visible) return
@@ -353,13 +394,14 @@ export function GlobeView({ focusedId, onFocus, onEnter }: GlobeViewProps) {
         ctx.lineWidth = 1
         ctx.stroke()
         ctx.globalAlpha = 1
-        if (zoomed && onCanvas && point.z > 0.12) labeled.push({ road, x: point.x, y: point.y, z: point.z, active })
+        const canLabel = onCanvas && point.z > 0.12 && (showAllLabels || active || road.hub)
+        if (canLabel) labeled.push({ road, x: point.x, y: point.y, z: point.z, active })
       })
       hitsRef.current = hits
       ctx.restore()
 
       if (labeled.length) {
-        labeled.sort((a, b) => Number(b.active) - Number(a.active) || b.z - a.z)
+        labeled.sort((a, b) => Number(b.active) - Number(a.active) || Number(b.road.hub) - Number(a.road.hub) || b.z - a.z)
         const boxes: LabelBox[] = []
         ctx.font = '500 10px "IBM Plex Mono", "Noto Sans SC", sans-serif'
         ctx.textBaseline = 'middle'
@@ -412,7 +454,7 @@ export function GlobeView({ focusedId, onFocus, onEnter }: GlobeViewProps) {
       observer.disconnect()
       canvas.removeEventListener('wheel', onWheel)
     }
-  }, [coarseDots, fineDots])
+  }, [])
 
   const hitBeacon = (clientX: number, clientY: number) => {
     const canvas = canvasRef.current
@@ -420,12 +462,15 @@ export function GlobeView({ focusedId, onFocus, onEnter }: GlobeViewProps) {
     const rect = canvas.getBoundingClientRect()
     const x = clientX - rect.left
     const y = clientY - rect.top
-    const radius = zoom.current >= 2.4 ? 16 : zoom.current >= LABEL_ZOOM ? 20 : 26
-    return hitsRef.current
+    const radius = zoom.current >= 2.4 ? 16 : zoom.current >= LABEL_ZOOM ? 20 : 24
+    const nearby = hitsRef.current
       .filter((hit) => hit.visible)
       .map((hit) => ({ hit, dist: Math.hypot(hit.x - x, hit.y - y) }))
       .filter((item) => item.dist < radius)
-      .sort((a, b) => a.dist - b.dist || b.hit.z - a.hit.z)[0]?.hit.road ?? null
+      .sort((a, b) => a.dist - b.dist || b.hit.z - a.hit.z)
+    const focusedHit = nearby.find((item) => item.hit.road.id === focusedRef.current)
+    if (focusedHit && focusedHit.dist <= (nearby[0]?.dist ?? 0) + 6) return focusedHit.hit.road
+    return nearby[0]?.hit.road ?? null
   }
 
   const onPointerDown = (event: PointerEvent<HTMLCanvasElement>) => {
@@ -464,7 +509,7 @@ export function GlobeView({ focusedId, onFocus, onEnter }: GlobeViewProps) {
         const midX = (pts[0].x + pts[1].x) / 2 - rect.left
         const midY = (pts[0].y + pts[1].y) / 2 - rect.top
         const layout = layoutRef.current
-        const geo = unproject(midX, midY, rotY.current, rotX.current, layout.radius, layout.cx, layout.cy)
+        const geo = unprojectScreen(midX, midY, rotY.current, rotX.current, layout.radius, layout.cx, layout.cy)
         if (geo) zoomAnchor.current = { ...geo, x: midX, y: midY }
       }
       return
@@ -499,7 +544,7 @@ export function GlobeView({ focusedId, onFocus, onEnter }: GlobeViewProps) {
       return
     }
     if (moved.current < 8) {
-      const road = hitBeacon(event.clientX, event.clientY)
+      const road = resolveSpot(event.clientX, event.clientY)
       if (!road) return
       const now = performance.now()
       const last = lastTap.current
@@ -532,12 +577,13 @@ export function GlobeView({ focusedId, onFocus, onEnter }: GlobeViewProps) {
       <div className="globe-copy">
         <p className="eyebrow">ROAD ATLAS</p>
         <h1>先选一条街，再走进人群。</h1>
-        <p className="globe-hint">拖拽旋转 · 缩放选街 · 双击信标进街区</p>
+        <p className="globe-hint">拖拽旋转 · 点任意陆地选街 · 双击进街区</p>
       </div>
       <div className="globe-stage" ref={wrapRef}>
         <canvas
           ref={canvasRef}
           className="globe-canvas"
+          aria-label="地球仪"
           onPointerDown={onPointerDown}
           onPointerMove={onPointerMove}
           onPointerUp={endPointer}
@@ -551,10 +597,25 @@ export function GlobeView({ focusedId, onFocus, onEnter }: GlobeViewProps) {
           <button type="button" aria-label="缩小" onClick={() => bumpZoom(-0.5)}>−</button>
         </div>
       </div>
-      <div className="road-strip" role="listbox" aria-label="全球街区">
-        {ROADS.map((road) => (
+      <div className="region-filters" role="tablist" aria-label="街区区域">
+        {REGION_FILTERS.map((item) => (
+          <button
+            key={item.id}
+            type="button"
+            role="tab"
+            aria-selected={region === item.id}
+            className={`region-pill ${region === item.id ? 'on' : ''}`}
+            onClick={() => setRegion(item.id)}
+          >
+            {item.label}
+          </button>
+        ))}
+      </div>
+      <div className="road-strip" role="listbox" aria-label="全球街区" ref={stripRef}>
+        {visibleRoads.map((road) => (
           <button
             key={road.id}
+            data-road-id={road.id}
             className={`road-chip ${focused?.id === road.id ? 'on' : ''}`}
             onClick={() => lockOnto(road, true)}
           >
@@ -566,7 +627,7 @@ export function GlobeView({ focusedId, onFocus, onEnter }: GlobeViewProps) {
       </div>
       {focused ? (
         <aside className="road-callout">
-          <p className="eyebrow">{formatRoadClock(focused.city, clocks[focused.id])} · {focused.street} {formatCoord(focused)}</p>
+          <p className="eyebrow">{formatRoadClock(focused.city, clocks[focused.id] ?? readClock(focused.timezone))} · {focused.street} {formatCoord(focused)}</p>
           <h2>{focused.vibe}</h2>
           <p className="note">分享 {focused.sharers} · 在听 {focused.listeners}</p>
           <button className="solid-btn" onClick={() => onEnter(focused)}>进入街区 / ENTER ROAD</button>
@@ -575,3 +636,5 @@ export function GlobeView({ focusedId, onFocus, onEnter }: GlobeViewProps) {
     </section>
   )
 }
+
+export const GlobeView = memo(GlobeViewInner)

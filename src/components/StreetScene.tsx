@@ -88,15 +88,19 @@ function isSpriteReadable(walker: Walker, width: number, height: number) {
 function lanePlan(count: number) {
   const lanes = LANE_COUNTS.map((value) => value)
   let total = lanes.reduce((sum, value) => sum + value, 0)
-  while (total > count) {
-    for (let i = lanes.length - 1; i >= 0 && total > count; i -= 1) {
-      if (lanes[i] > 1) {
+  const target = Math.max(0, count)
+  while (total > target) {
+    let reduced = false
+    for (let i = lanes.length - 1; i >= 0 && total > target; i -= 1) {
+      if (lanes[i] > 0) {
         lanes[i] -= 1
         total -= 1
+        reduced = true
       }
     }
+    if (!reduced) break
   }
-  while (total < count) {
+  while (total < target) {
     lanes[total % lanes.length] += 1
     total += 1
   }

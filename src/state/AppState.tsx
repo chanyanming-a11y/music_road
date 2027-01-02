@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { SONGS } from '../data/catalog'
-import { PASSERSBY } from '../data/crowd'
+import { ensureCrowdForRoad, PASSERSBY, passerbyById } from '../data/crowd'
+import { roadOf } from '../data/roads'
 import { safeHttpsUrl, safeSketchDataUrl } from '../lib/safeUrl'
 import { loadState, saveState } from '../lib/storage'
 import type { AppPersist, BottleNote, CategoryId, Passerby, Rating, RatingReason, ShareReason, Song } from '../types'
@@ -85,7 +86,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
         hang: state.counts[person.id]?.hang ?? person.hang,
         la: state.counts[person.id]?.la ?? person.la,
       })),
-    [state.counts],
+    [state.counts, state.activeRoadId],
   )
 
   const showToast = useCallback((text: string) => {
@@ -201,7 +202,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     bottleNotesOf,
     unlockPasserby: (passerbyId) => {
       const prev = stateRef.current
-      const person = PASSERSBY.find((item) => item.id === passerbyId)
+      const person = passerbyById(passerbyId)
       if (!person || !songsById[person.songId]) return 'missing'
       if (prev.pending && prev.pending.songId !== person.songId) return 'pending'
       if (prev.pending?.songId === person.songId || prev.ratings[person.songId]) return 'ok'
@@ -313,11 +314,13 @@ export function AppProvider({ children }: { children: ReactNode }) {
       setState(next)
       showToast('已从这一格拿下')
     },
-    setActiveRoad: (roadId) => {
+    setActiveRoad: useCallback((roadId: string | null) => {
+      const road = roadOf(roadId)
+      if (road) ensureCrowdForRoad(road)
       const next = { ...stateRef.current, activeRoadId: roadId }
       stateRef.current = next
       setState(next)
-    },
+    }, []),
   }
 
   return <AppContext.Provider value={value}>{children}</AppContext.Provider>
